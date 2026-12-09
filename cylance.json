@@ -11,7 +11,7 @@
     "publisher": "Splunk",
     "license": "Copyright (c) 2018-2026 Splunk Inc.",
     "app_version": "2.0.10",
-    "python_version": "3.9, 3.13",
+    "python_version": "3.13",
     "utctime_updated": "2026-09-16T21:17:24.266176Z",
     "package_name": "phantom_cylanceprotect",
     "main_module": "cylance_connector.py",
@@ -42,19 +42,22 @@
             "description": "Tenant unique identifier",
             "data_type": "string",
             "required": true,
-            "order": 1
+            "order": 1,
+            "category": "connectivity"
         },
         "application_id": {
             "description": "Application unique identifier",
             "data_type": "string",
             "required": true,
-            "order": 2
+            "order": 2,
+            "category": "connectivity"
         },
         "application_secret": {
             "description": "Application secret to sign the auth token with",
             "data_type": "password",
             "required": true,
-            "order": 3
+            "order": 3,
+            "category": "connectivity"
         },
         "region_code": {
             "description": "Location where your organization's servers belong",
@@ -68,7 +71,8 @@
                 "North America",
                 "South America"
             ],
-            "order": 0
+            "order": 0,
+            "category": "connectivity"
         }
     },
     "actions": [
@@ -128,7 +132,9 @@
                 {
                     "data_path": "action_result.data.*.date_offline",
                     "data_type": "string",
-                    "example_value": ""
+                    "example_values": [
+                        ""
+                    ]
                 },
                 {
                     "data_path": "action_result.data.*.id",
@@ -173,7 +179,9 @@
                 {
                     "data_path": "action_result.data.*.os_kernel_version",
                     "data_type": "string",
-                    "example_value": "10.11.0"
+                    "example_values": [
+                        "10.11.0"
+                    ]
                 },
                 {
                     "data_path": "action_result.data.*.policy.id",
@@ -199,17 +207,23 @@
                 {
                     "data_path": "action_result.data.*.products.*.name",
                     "data_type": "string",
-                    "example_value": "protect"
+                    "example_values": [
+                        "protect"
+                    ]
                 },
                 {
                     "data_path": "action_result.data.*.products.*.status",
                     "data_type": "string",
-                    "example_value": "Online"
+                    "example_values": [
+                        "Online"
+                    ]
                 },
                 {
                     "data_path": "action_result.data.*.products.*.version",
                     "data_type": "string",
-                    "example_value": "2.0.1480"
+                    "example_values": [
+                        "2.0.1480"
+                    ]
                 },
                 {
                     "data_path": "action_result.data.*.state",
@@ -477,7 +491,9 @@
                 {
                     "data_path": "action_result.data.*.distinguished_name",
                     "data_type": "string",
-                    "example_value": ""
+                    "example_values": [
+                        ""
+                    ]
                 },
                 {
                     "data_path": "action_result.data.*.host_name",
@@ -541,7 +557,9 @@
                 {
                     "data_path": "action_result.data.*.os_kernel_version",
                     "data_type": "string",
-                    "example_value": "10.11.0"
+                    "example_values": [
+                        "10.11.0"
+                    ]
                 },
                 {
                     "data_path": "action_result.data.*.os_version",
@@ -572,17 +590,23 @@
                 {
                     "data_path": "action_result.data.*.products.*.name",
                     "data_type": "string",
-                    "example_value": "protect"
+                    "example_values": [
+                        "protect"
+                    ]
                 },
                 {
                     "data_path": "action_result.data.*.products.*.status",
                     "data_type": "string",
-                    "example_value": "Online"
+                    "example_values": [
+                        "Online"
+                    ]
                 },
                 {
                     "data_path": "action_result.data.*.products.*.version",
                     "data_type": "string",
-                    "example_value": "2.0.1480"
+                    "example_values": [
+                        "2.0.1480"
+                    ]
                 },
                 {
                     "data_path": "action_result.data.*.state",
@@ -617,7 +641,9 @@
                 {
                     "data_path": "action_result.summary.is_safe",
                     "data_type": "boolean",
-                    "example_value": true
+                    "example_values": [
+                        true
+                    ]
                 },
                 {
                     "data_path": "action_result.message",
@@ -1273,10 +1299,7 @@
                     "data_path": "action_result.summary.name",
                     "data_type": "string",
                     "example_values": [
-                        "EFD5A16B2AA99F36C7E457454011E7CA8DE232F4584BA5957880A7B2368ED111"
-                    ],
-                    "contains": [
-                        "sha256"
+                        "sample.exe"
                     ]
                 },
                 {
