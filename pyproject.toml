@@ -1,12 +1,13 @@
 [project]
-name = "cylance"
-version = "2.0.10"
+name = "cylanceprotect"
+version = "2.0.21"
 description = "This app supports the various investigative, containment, and corrective actions on CylancePROTECT"
 license = "Copyright (c) 2018-2026 Splunk Inc."
-requires-python = ">=3.13, <3.16, !=3.14.*"
+requires-python = ">=3.13, <3.14"
 authors = [
 ]
 dependencies = [
+    "httpx2==2.17.1",
     "pyjwt==2.15.0",
     "splunk-soar-sdk==8.0.2",
 ]
@@ -36,14 +37,9 @@ environments = [
     "sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.13'",
     "sys_platform == 'darwin' and platform_machine == 'x86_64' and python_version == '3.13'",
     "sys_platform == 'darwin' and platform_machine == 'arm64' and python_version == '3.13'",
-    "sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.15'",
-    "sys_platform == 'linux' and platform_machine == 'aarch64' and python_version == '3.15'",
-    "sys_platform == 'darwin' and platform_machine == 'x86_64' and python_version == '3.15'",
-    "sys_platform == 'darwin' and platform_machine == 'arm64' and python_version == '3.15'",
 ]
 required-environments = [
     "sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.13'",
-    "sys_platform == 'linux' and platform_machine == 'x86_64' and python_version == '3.15'",
 ]
 
 [tool.ruff]
@@ -139,3 +135,7 @@ ignore-patterns = [
     ".md",
     ".svg"
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+markers = ["live: credential-backed vendor integration"]

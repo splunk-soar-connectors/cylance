@@ -1,3 +1,5 @@
+import logging
+
 # Copyright (c) 2026 Splunk Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -13,463 +15,203 @@
 # limitations under the License.
 from soar_sdk.abstract import SOARClient
 from soar_sdk.app import App
-from soar_sdk.params import Param, Params
-from soar_sdk.action_results import ActionOutput, OutputField
-from soar_sdk.asset import BaseAsset, AssetField
-from soar_sdk.logging import getLogger
+from soar_sdk.meta.actions import ActionMeta
+from .asset import Asset
+from .test_connectivity import run_test_connectivity
 
-logger = getLogger()
+from .actions.make_request import make_request
+
+from .actions.list_endpoints import list_endpoints, ListEndpointsSummary
+from .actions.get_threats import get_threats, GetThreatsSummary
+from .actions.get_system_info import get_system_info, GetSystemInfoSummary
+from .actions.hunt_file import hunt_file, HuntFileSummary
+from .actions.get_global_list import get_global_list, GetGlobalListSummary
+from .actions.unblock_hash import unblock_hash
+from .actions.block_hash import block_hash
+from .actions.get_file import get_file, GetFileSummary
+from .actions.get_file_info import get_file_info, GetFileInfoSummary
+from .actions.update_zone import update_zone, UpdateZoneOutput
+from .actions.get_policies import get_policies, GetPoliciesSummary
+from .actions.get_zones import get_zones, GetZonesSummary
 
 
-class Asset(BaseAsset):
-    tenant_id: str = AssetField(description="Tenant unique identifier")
-    application_id: str = AssetField(description="Application unique identifier")
-    application_secret: str = AssetField(
-        description="Application secret to sign the auth token with"
+class _IPTableActionMeta(ActionMeta):
+    """Use the array itself for native table cells; retain leaf datapaths."""
+
+    def model_dump(self, *args, **kwargs):
+        data = super().model_dump(*args, **kwargs)
+        leaf_path = "action_result.data.*.ip_addresses.*"
+        matches = [field for field in data["output"] if field["data_path"] == leaf_path]
+        if len(matches) != 1 or "column_name" not in matches[0]:
+            raise ValueError("Expected one IP address column in SDK metadata")
+        leaf = matches[0]
+        # SDK 8.0.2 puts array columns on the leaf wildcard. SOAR resolves
+        # that table cell to null; the parent path retains the complete list.
+        column = {
+            "data_path": leaf_path.removesuffix(".*"),
+            "data_type": "string",
+            "column_name": leaf.pop("column_name"),
+            "column_order": leaf.pop("column_order"),
+        }
+        data["output"].insert(data["output"].index(leaf) + 1, column)
+        return data
+
+
+def register_actions(app: App) -> App:
+    app.make_request()(make_request)
+    app.register_action(
+        action=list_endpoints,
+        name="list endpoints",
+        identifier="list_endpoints",
+        description="List all the endpoints/sensors configured on the device",
+        action_type="investigate",
+        read_only=True,
+        render_as="table",
+        summary_type=ListEndpointsSummary,
     )
-    region_code: str = AssetField(
-        description="Location where your organization's servers belong",
-        value_list=[
-            "Asia-Pacific - North",
-            "Asia-Pacific - Southeast",
-            "Europe - Central",
-            "Government",
-            "North America",
-            "South America",
-        ],
+    app.register_action(
+        action=get_threats,
+        name="list threats",
+        identifier="get_threats",
+        description="Get a list of threats on the specific device",
+        action_type="investigate",
+        read_only=True,
+        render_as="table",
+        summary_type=GetThreatsSummary,
     )
-
-
-app = App(
-    name="cylance",
-    app_type="endpoint",
-    logo="logo_cylance.svg",
-    logo_dark="logo_cylance_dark.svg",
-    product_vendor="Cylance",
-    product_name="CylancePROTECT",
-    publisher="Splunk",
-    appid="e297b2aa-e103-4cc3-8cd9-14ee75d60308",
-    fips_compliant=True,
-    encrypt_cache_state=True,
-    encrypt_ingest_state=True,
-    asset_cls=Asset,
-)
-
-
-@app.test_connectivity()
-def test_connectivity(soar: SOARClient, asset: Asset) -> None:
-    raise NotImplementedError()
-
-
-class ListEndpointsParams(Params):
-    limit: float | None = Param(description="Number of results to fetch")
-
-
-class PolicyOutput(ActionOutput):
-    id: str = OutputField(
-        cef_types=["cylance policy id"],
-        example_values=["73dee1b4-98d2-4728-8ad7-3b374c688c69"],
+    app.register_action(
+        action=get_system_info,
+        name="get system info",
+        identifier="get_system_info",
+        description="Get information about an endpoint",
+        action_type="investigate",
+        read_only=True,
+        render_as="table",
+        summary_type=GetSystemInfoSummary,
     )
-    name: str = OutputField(example_values=["Default"])
-
-
-class ProductsOutput(ActionOutput):
-    name: str = OutputField(example_values=["protect"])
-    status: str = OutputField(example_values=["Online"])
-    version: str = OutputField(example_values=["2.0.1480"])
-
-
-class ListEndpointsOutput(ActionOutput):
-    agent_version: str = OutputField(example_values=["2.0.1480"])
-    date_first_registered: str = OutputField(example_values=["2018-04-04T18:28:13"])
-    date_offline: str = OutputField(example_values=[""])
-    id: str = OutputField(
-        cef_types=["cylance device id"],
-        example_values=["7759ff47-3a1b-4b4a-80d9-3fde405faf7b"],
+    app.register_action(
+        action=hunt_file,
+        name="hunt file",
+        identifier="hunt_file",
+        description="Hunt a file on the network using the hash",
+        action_type="investigate",
+        read_only=True,
+        render_as="table",
+        summary_type=HuntFileSummary,
     )
-    ip_addresses: str = OutputField(cef_types=["ip"], example_values=["10.16.0.34"])
-    mac_addresses: str = OutputField(example_values=["C8-2A-14-54-8A-20"])
-    name: str = OutputField(example_values=["Test user name"])
-    os_kernel_version: str = OutputField(example_values=["10.11.0"])
-    policy: PolicyOutput
-    products: list[ProductsOutput]
-    state: str = OutputField(example_values=["Online"])
-
-
-@app.action(
-    description="List all the endpoints/sensors configured on the device",
-    action_type="investigate",
-)
-def list_endpoints(
-    params: ListEndpointsParams, soar: SOARClient, asset: Asset
-) -> ListEndpointsOutput:
-    raise NotImplementedError()
-
-
-class ListThreatsParams(Params):
-    unique_device_id: str = Param(
-        description="ID of the device to fetch threats",
-        primary=True,
-        cef_types=["cylance device id"],
+    app.register_action(
+        action=get_global_list,
+        name="get global list",
+        identifier="get_global_list",
+        description="Retrieve the hashes for the given type of list",
+        action_type="investigate",
+        read_only=True,
+        render_as="table",
+        summary_type=GetGlobalListSummary,
     )
-    limit: float | None = Param(description="Number of results to fetch")
-
-
-class ListThreatsOutput(ActionOutput):
-    classification: str = OutputField(example_values=["Malware"])
-    cylance_score: float = OutputField(example_values=[-1])
-    date_found: str = OutputField(example_values=["2018-04-06T20:54:14"])
-    file_path: str = OutputField(
-        cef_types=["file name"],
-        example_values=["/home/2211.rar|2211/update/server.Dat"],
+    app.register_action(
+        action=unblock_hash,
+        name="unblock hash",
+        identifier="unblock_hash",
+        description="Unblock a file hash",
+        action_type="correct",
+        read_only=False,
+        render_as="table",
     )
-    file_status: str = OutputField(example_values=["Default"])
-    name: str = OutputField(
-        cef_types=["file name"], example_values=["2211.rar|2211/update/server.Dat"]
+    app.register_action(
+        action=block_hash,
+        name="block hash",
+        identifier="block_hash",
+        description="Block a file hash",
+        action_type="contain",
+        read_only=False,
+        render_as="table",
     )
-    sha256: str = OutputField(
-        cef_types=["sha256"],
-        example_values=[
-            "F5DCF6100E1CA85CFF034E7A45EEC468921E3D11463475B7F6AE06F39A17F044"
-        ],
+    app.register_action(
+        action=get_file,
+        name="get file",
+        identifier="get_file",
+        description="Download a file to the vault",
+        action_type="investigate",
+        read_only=True,
+        render_as="table",
+        summary_type=GetFileSummary,
     )
-    sub_classification: str = OutputField(example_values=["Trojan"])
-
-
-@app.action(
-    description="Get a list of threats on the specific device",
-    action_type="investigate",
-)
-def get_threats(
-    params: ListThreatsParams, soar: SOARClient, asset: Asset
-) -> ListThreatsOutput:
-    raise NotImplementedError()
-
-
-class GetSystemInfoParams(Params):
-    unique_device_id: str = Param(
-        description="ID of the device to get info",
-        primary=True,
-        cef_types=["cylance device id"],
+    app.register_action(
+        action=get_file_info,
+        name="get file info",
+        identifier="get_file_info",
+        description="Get information about a file",
+        action_type="investigate",
+        read_only=True,
+        render_as="table",
+        summary_type=GetFileInfoSummary,
     )
-
-
-class PolicyOutput(ActionOutput):
-    id: str = OutputField(
-        cef_types=["cylance policy id"],
-        example_values=["00000000-0000-0000-0000-000000000000"],
+    app.register_action(
+        action=update_zone,
+        output_class=UpdateZoneOutput,
+        name="update zone",
+        identifier="update_zone",
+        description="Update the details of a zone",
+        action_type="generic",
+        read_only=False,
+        render_as="table",
     )
-    name: str = OutputField(example_values=["Default"])
-
-
-class ProductsOutput(ActionOutput):
-    name: str = OutputField(example_values=["protect"])
-    status: str = OutputField(example_values=["Online"])
-    version: str = OutputField(example_values=["2.0.1480"])
-
-
-class GetSystemInfoOutput(ActionOutput):
-    agent_version: str = OutputField(example_values=["2.0.1480"])
-    background_detection: bool = OutputField(example_values=[True])
-    date_first_registered: str = OutputField(example_values=["2018-04-04T18:28:13"])
-    date_last_modified: str
-    date_offline: str
-    distinguished_name: str = OutputField(example_values=[""])
-    host_name: str = OutputField(example_values=["Test-user"])
-    id: str = OutputField(
-        cef_types=["cylance device id"],
-        example_values=["7759ff47-3a1b-4b4a-80d9-3fde405faf7b"],
+    app.register_action(
+        action=get_policies,
+        name="list policies",
+        identifier="get_policies",
+        description="Get a list of tenant policies",
+        action_type="investigate",
+        read_only=True,
+        render_as="table",
+        summary_type=GetPoliciesSummary,
     )
-    ip_addresses: str = OutputField(cef_types=["ip"], example_values=["10.16.0.34"])
-    is_safe: bool = OutputField(example_values=[True])
-    last_logged_in_user: str = OutputField(example_values=["Test"])
-    mac_addresses: str = OutputField(example_values=["C8-2A-14-54-8A-20"])
-    name: str = OutputField(example_values=["Test user name"])
-    os_kernel_version: str = OutputField(example_values=["10.11.0"])
-    os_version: str = OutputField(example_values=["Mac OS X El Capitan 10.11.6"])
-    policy: PolicyOutput
-    products: list[ProductsOutput]
-    state: str = OutputField(example_values=["Online"])
-    update_available: bool = OutputField(example_values=[True])
-    update_type: str
-
-
-@app.action(description="Get information about an endpoint", action_type="investigate")
-def get_system_info(
-    params: GetSystemInfoParams, soar: SOARClient, asset: Asset
-) -> GetSystemInfoOutput:
-    raise NotImplementedError()
-
-
-class HuntFileParams(Params):
-    hash: str = Param(
-        description="SHA256 hash of the file to hunt",
-        primary=True,
-        cef_types=["sha256"],
+    app.register_action(
+        action=get_zones,
+        name="list zones",
+        identifier="get_zones",
+        description="Get a list of tenant zones",
+        action_type="investigate",
+        read_only=True,
+        render_as="table",
+        summary_type=GetZonesSummary,
     )
-    limit: float | None = Param(description="Number of results to fetch")
+    for identifier in ("list_endpoints", "hunt_file"):
+        action = app.get_actions()[identifier]
+        action.meta = _IPTableActionMeta(**dict(action.meta))
+    return app
 
 
-class HuntFileOutput(ActionOutput):
-    agent_version: str = OutputField(example_values=["2.0.1480"])
-    date_found: str = OutputField(example_values=["2018-04-06T20:54:14"])
-    file_path: str = OutputField(
-        example_values=["/home/2211.rar|2211/update/server.Dat"]
-    )
-    file_status: str = OutputField(example_values=["Default"])
-    id: str = OutputField(
-        cef_types=["cylance device id"],
-        example_values=["f20c5afa-7614-46d3-bd54-d555e34b140b"],
-    )
-    ip_addresses: str = OutputField(cef_types=["ip"], example_values=["172.16.95.133"])
-    mac_addresses: str = OutputField(
-        cef_types=["mac address"], example_values=["00-0C-29-48-A0-45"]
-    )
-    name: str = OutputField(example_values=["localhost.localdomain"])
-    policy_id: str = OutputField(
-        cef_types=["cylance policy id"],
-        example_values=["73dee1b4-98d2-4728-8ad7-3b374c688c69"],
-    )
-    state: str = OutputField(example_values=["OnLine"])
-
-
-@app.action(
-    description="Hunt a file on the network using the hash", action_type="investigate"
-)
-def hunt_file(params: HuntFileParams, soar: SOARClient, asset: Asset) -> HuntFileOutput:
-    raise NotImplementedError()
-
-
-class GetGlobalListParams(Params):
-    list_type_id: str = Param(
-        description="List type of which the threat belongs to",
-        value_list=["GlobalQuarantine", "GlobalSafe"],
-    )
-    limit: float | None = Param(description="Number of results to fetch")
-
-
-class GetGlobalListOutput(ActionOutput):
-    added: str = OutputField(example_values=["2018-04-11T04:05:18"])
-    added_by: str = OutputField(example_values=["85015301-d17e-4b77-b459-707ff310cab2"])
-    av_industry: str
-    category: str
-    classification: str = OutputField(example_values=["Malware"])
-    cylance_score: float = OutputField(example_values=[-0.999])
-    list_type: str = OutputField(example_values=["GlobalQuarantine"])
-    md5: str = OutputField(
-        cef_types=["md5"], example_values=["00BFEFEEEAC3CE8CA86F04B712FF5F05"]
-    )
-    name: str = OutputField(
-        cef_types=["file name"], example_values=["711.rar|711/670d52a15668(Server).exe"]
-    )
-    reason: str = OutputField(example_values=["Suspicious file"])
-    sha256: str = OutputField(
-        cef_types=["sha256"],
-        example_values=[
-            "CC0CA86E194D2849C2B6C273C46A6A5D2B4846A72DE50033E8638724CAE07786"
-        ],
-    )
-    sub_classification: str = OutputField(example_values=["Trojan"])
-
-
-@app.action(
-    description="Retrieve the hashes for the given type of list",
-    action_type="investigate",
-)
-def get_global_list(
-    params: GetGlobalListParams, soar: SOARClient, asset: Asset
-) -> GetGlobalListOutput:
-    raise NotImplementedError()
-
-
-class UnblockHashParams(Params):
-    hash: str = Param(
-        description="SHA256 hash for the threat", primary=True, cef_types=["sha256"]
-    )
-    list_type: str = Param(
-        description="List type to which the threat belongs",
-        value_list=["GlobalQuarantine", "GlobalSafe"],
+def create_cylance_app() -> App:
+    # HTTPX INFO includes complete signed download URLs; HTTP core DEBUG can
+    # include authorization headers. Keep transport diagnostics at WARNING.
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
+    logging.getLogger("httpcore2").setLevel(logging.WARNING)
+    app = App(
+        name="CylancePROTECT",
+        app_type="endpoint",
+        logo="logo_cylance.svg",
+        logo_dark="logo_cylance_dark.svg",
+        product_vendor="Cylance",
+        product_name="CylancePROTECT",
+        publisher="Splunk",
+        appid="e297b2aa-e103-4cc3-8cd9-14ee75d60308",
+        python_version="3.13",
+        fips_compliant=True,
+        encrypt_cache_state=True,
+        encrypt_ingest_state=True,
+        asset_cls=Asset,
     )
 
+    @app.test_connectivity()
+    def test_connectivity(soar: SOARClient, asset: Asset) -> None:
+        run_test_connectivity(soar, asset)
 
-@app.action(description="Unblock a file hash", action_type="correct", read_only=False)
-def unblock_hash(
-    params: UnblockHashParams, soar: SOARClient, asset: Asset
-) -> ActionOutput:
-    raise NotImplementedError()
-
-
-class BlockHashParams(Params):
-    hash: str = Param(
-        description="SHA256 hash for the threat", primary=True, cef_types=["sha256"]
-    )
-    reason: str = Param(description="Reason why the file was added to the list")
-    list_type: str = Param(
-        description="List type to which the threat belongs",
-        value_list=["GlobalQuarantine", "GlobalSafe"],
-    )
-    category: str | None = Param(
-        description="Category for GlobalSafe list type",
-        default="None",
-        value_list=[
-            "Admin Tool",
-            "Commerical Software",
-            "Drivers",
-            "Internal Application",
-            "Operating System",
-            "Security Software",
-            "None",
-        ],
-    )
+    return register_actions(app)
 
 
-@app.action(
-    description="Block a file hash",
-    action_type="contain",
-    read_only=False,
-    verbose="Action parameter 'category' is required only if the list_type value is GlobalSafe.",
-)
-def block_hash(params: BlockHashParams, soar: SOARClient, asset: Asset) -> ActionOutput:
-    raise NotImplementedError()
-
-
-class GetFileParams(Params):
-    hash: str = Param(
-        description="SHA256 hash of file to download",
-        primary=True,
-        cef_types=["sha256"],
-    )
-
-
-@app.action(description="Download a file to the vault", action_type="investigate")
-def get_file(params: GetFileParams, soar: SOARClient, asset: Asset) -> ActionOutput:
-    raise NotImplementedError()
-
-
-class GetFileInfoParams(Params):
-    hash: str = Param(
-        description="SHA256 hash of file", primary=True, cef_types=["sha256"]
-    )
-
-
-class GetFileInfoOutput(ActionOutput):
-    auto_run: bool
-    av_industry: str
-    cert_issuer: str
-    cert_publisher: str
-    cert_timestamp: str = OutputField(example_values=["0001-01-01T00:00:00"])
-    classification: str = OutputField(example_values=["Malware"])
-    cylance_score: float = OutputField(example_values=[-1])
-    detected_by: str = OutputField(example_values=["File Watcher"])
-    file_size: float = OutputField(example_values=[135301])
-    global_quarantined: bool = OutputField(example_values=[True])
-    md5: str = OutputField(
-        cef_types=["md5"], example_values=["9ECA5D103CD63622B620A93B40C93A78"]
-    )
-    name: str = OutputField(example_values=["2211.rar|2211/update/server.Dat"])
-    running: bool = OutputField(example_values=[True])
-    safelisted: bool = OutputField(example_values=[True])
-    sha256: str = OutputField(
-        cef_types=["sha256"],
-        example_values=[
-            "F5DCF6100E1CA85CFF034E7A45EEC468921E3D11463475B7F6AE06F39A17F044"
-        ],
-    )
-    signed: bool
-    sub_classification: str = OutputField(example_values=["Trojan"])
-    unique_to_cylance: bool
-
-
-@app.action(description="Get information about a file", action_type="investigate")
-def get_file_info(
-    params: GetFileInfoParams, soar: SOARClient, asset: Asset
-) -> GetFileInfoOutput:
-    raise NotImplementedError()
-
-
-class UpdateZoneParams(Params):
-    unique_zone_id: str = Param(
-        description="Zone ID to update info of",
-        primary=True,
-        cef_types=["cylance zone id"],
-    )
-    name: str = Param(
-        description="Name of the zone to be updated",
-        primary=True,
-        cef_types=["cylance zone name"],
-    )
-    policy_id: str = Param(
-        description="Unique ID of the policy to be assigned to the zone",
-        primary=True,
-        cef_types=["cylance policy id"],
-    )
-    criticality: str = Param(
-        description="Criticality of the zone to be updated",
-        value_list=["Low", "Normal", "High"],
-    )
-
-
-@app.action(
-    description="Update the details of a zone", action_type="generic", read_only=False
-)
-def update_zone(
-    params: UpdateZoneParams, soar: SOARClient, asset: Asset
-) -> ActionOutput:
-    raise NotImplementedError()
-
-
-class ListPoliciesParams(Params):
-    limit: float | None = Param(description="Number of results to fetch")
-
-
-class ListPoliciesOutput(ActionOutput):
-    date_added: str = OutputField(example_values=["2018-04-11T04:43:56.967"])
-    date_modified: str = OutputField(example_values=["2018-04-11T04:43:56.967"])
-    device_count: float = OutputField(example_values=[0])
-    id: str = OutputField(
-        cef_types=["cylance policy id"],
-        example_values=["9eff3f0c-069d-43c1-8dae-7ee9b7cdbc7d"],
-    )
-    name: str = OutputField(example_values=["admin's policy"])
-    zone_count: float = OutputField(example_values=[0])
-
-
-@app.action(description="Get a list of tenant policies", action_type="investigate")
-def get_policies(
-    params: ListPoliciesParams, soar: SOARClient, asset: Asset
-) -> ListPoliciesOutput:
-    raise NotImplementedError()
-
-
-class ListZonesParams(Params):
-    limit: float | None = Param(description="Number of results to fetch")
-
-
-class ListZonesOutput(ActionOutput):
-    criticality: str = OutputField(example_values=["Normal"])
-    date_created: str = OutputField(example_values=["2018-04-06T20:40:25"])
-    date_modified: str = OutputField(example_values=["2018-04-06T20:40:25"])
-    id: str = OutputField(
-        cef_types=["cylance zone id"],
-        example_values=["d7561d6b-3eff-459b-bde2-3a6eec15b228"],
-    )
-    name: str = OutputField(
-        cef_types=["cylance zone name"], example_values=["test-zone"]
-    )
-    policy_id: str = OutputField(
-        cef_types=["cylance policy id"],
-        example_values=["73dee1b4-98d2-4728-8ad7-3b374c688c69"],
-    )
-    update_type: str = OutputField(example_values=["Production"])
-    zone_rule_id: str
-
-
-@app.action(description="Get a list of tenant zones", action_type="investigate")
-def get_zones(
-    params: ListZonesParams, soar: SOARClient, asset: Asset
-) -> ListZonesOutput:
-    raise NotImplementedError()
-
+app = create_cylance_app()
 
 if __name__ == "__main__":
     app.cli()
