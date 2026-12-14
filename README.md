@@ -1,7 +1,7 @@
 # CylancePROTECT
 
 Publisher: Splunk <br>
-Connector Version: 2.0.21 <br>
+Connector Version: 2.0.22 <br>
 Product Vendor: Cylance <br>
 Product Name: CylancePROTECT <br>
 Minimum Product Version: 7.0.0

@@ -51,7 +51,7 @@ class ListZonesOutput(ActionOutput):
         example_values=["d7561d6b-3eff-459b-bde2-3a6eec15b228"],
         column_name="Zone ID",
     )
-    policy_id: str = OutputField(
+    policy_id: str | None = OutputField(
         cef_types=["cylance policy id"],
         example_values=["73dee1b4-98d2-4728-8ad7-3b374c688c69"],
         column_name="Policy ID",

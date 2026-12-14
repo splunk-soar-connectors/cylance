@@ -109,6 +109,18 @@ def test_zone_rule_id_accepts_documented_null_but_rejects_objects():
         ListZonesOutput(**payload)
 
 
+def test_list_zones_accepts_null_policy_id_without_coercing_other_types():
+    payload = zone()
+    assert ListZonesOutput(**payload).model_dump()["policy_id"] == payload["policy_id"]
+    assert (
+        ListZonesOutput(**{**payload, "policy_id": None}).model_dump()["policy_id"]
+        is None
+    )
+    for value in (False, 1, {}):
+        with pytest.raises(ValidationError, match="policy_id"):
+            ListZonesOutput(**{**payload, "policy_id": value})
+
+
 def test_global_list_accepts_observed_null_scores_and_preserves_extra_fields():
     payload = global_list_item()
     result = GetGlobalListOutput(**payload)
