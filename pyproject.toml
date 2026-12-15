@@ -1,14 +1,12 @@
 [project]
 name = "cylanceprotect"
-version = "2.0.22"
+version = "2.0.10"
 description = "This app supports the various investigative, containment, and corrective actions on CylancePROTECT"
 license = "Copyright (c) 2018-2026 Splunk Inc."
 requires-python = ">=3.13, <3.14"
 authors = [
 ]
 dependencies = [
-    "httpx2==2.17.1",
-    "pyjwt==2.15.0",
     "splunk-soar-sdk==8.0.2",
 ]
 
