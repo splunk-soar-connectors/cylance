@@ -392,14 +392,19 @@ def test_system_info_accepts_observed_null_modification_date_without_coercion():
             GetSystemInfoOutput(**payload)
 
 
-def test_file_info_accepts_documented_quarantine_alias_with_canonical_output():
+@pytest.mark.parametrize("flag", [True, False])
+def test_file_info_preserves_supplied_quarantine_alias_with_canonical_output(flag):
     payload = file_info()
-    payload["global_quarantine"] = payload.pop("global_quarantined")
+    assert "global_quarantine" not in GetFileInfoOutput(**payload).model_dump()
+    payload.pop("global_quarantined")
+    payload["global_quarantine"] = flag
     result = GetFileInfoOutput(**payload).model_dump()
-    assert result["global_quarantined"] is True
-    assert "global_quarantine" not in result
+    assert result["global_quarantined"] is flag
+    assert result["global_quarantine"] is flag
+    both = GetFileInfoOutput(**{**payload, "global_quarantined": flag}).model_dump()
+    assert both == result
     with pytest.raises(ValidationError):
-        GetFileInfoOutput(**{**payload, "global_quarantined": False})
+        GetFileInfoOutput(**{**payload, "global_quarantined": not flag})
     with pytest.raises(ValidationError):
         GetFileInfoOutput(**{**payload, "global_quarantined": 1})
     with pytest.raises(ValidationError):

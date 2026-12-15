@@ -120,9 +120,9 @@ def paginate(client, endpoint, *, params=None, limit=None, require_complete=Fals
                 raise ActionFailure(
                     "Cylance API returned incomplete pagination results"
                 )
-            if require_complete and number is None:
+            if require_complete and payload.get("page_items") is None and total != 0:
                 raise ActionFailure(
-                    "Cylance API did not confirm the requested verification page"
+                    "Cylance API did not provide verification rows or a zero item count"
                 )
             return items
         elif len(current) < 200:

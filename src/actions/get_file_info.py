@@ -38,7 +38,7 @@ class GetFileInfoOutput(ActionOutput):
     def normalize_quarantine_spelling(cls, value):
         if isinstance(value, dict) and "global_quarantine" in value:
             value = dict(value)
-            alias = value.pop("global_quarantine")
+            alias = value["global_quarantine"]
             if (
                 "global_quarantined" in value
                 and value["global_quarantined"] is not alias

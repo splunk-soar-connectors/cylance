@@ -463,6 +463,33 @@ def test_actual_unblock_404_fails_when_state_cannot_be_verified(action_peer):
     assert len([event for event in peer.events if event[0] == "GET"]) == 1
 
 
+@pytest.mark.parametrize(
+    "fields,expected_absence",
+    [
+        ({}, False),
+        ({"page_items": None}, False),
+        ({"page_items": [], "total_number_of_items": 1}, False),
+        ({"page_items": []}, True),
+        ({"total_number_of_items": 0}, True),
+        ({"page_items": None, "totalNumberOfItems": 0}, True),
+    ],
+)
+def test_generic_404_requires_evidence_of_an_empty_list(
+    action_peer, fields, expected_absence
+):
+    peer, asset, soar = action_peer
+    peer.delete_status = 404
+    peer.delete_body = {}
+    peer.global_pages = {1: {"page_number": 1, "total_pages": 1, **fields}}
+    params = UnblockHashParams(hash="0" * 64, list_type="GlobalQuarantine")
+    if expected_absence:
+        assert unblock_hash(params, soar, asset) == []
+        assert soar.get_message() == "Hash is already unblocked"
+    else:
+        with pytest.raises(ActionFailure, match="Unable to verify"):
+            unblock_hash(params, soar, asset)
+
+
 def test_actual_unblock_rejects_invalid_list_type_before_network(action_peer):
     peer, asset, soar = action_peer
     with pytest.raises(ActionFailure, match="Invalid list_type"):
@@ -578,9 +605,31 @@ def test_zone_success_preserves_only_supplied_response_fields(action_peer, paylo
     assert result.get_data() == [payload]
 
 
-def test_zone_metadata_failure_does_not_report_successful_write_as_failed(action_peer):
+@pytest.mark.parametrize(
+    "usable_fields,expected_rows",
+    [
+        ({}, []),
+        (
+            {
+                "criticality": "Low",
+                "policy_id": None,
+                "receipt": {"status": "accepted"},
+            },
+            [
+                {
+                    "criticality": "Low",
+                    "policy_id": None,
+                    "receipt": {"status": "accepted"},
+                }
+            ],
+        ),
+    ],
+)
+def test_zone_metadata_failure_omits_only_invalid_fields(
+    action_peer, usable_fields, expected_rows
+):
     peer, asset, soar = action_peer
-    peer.zone_body = {"name": {"unexpected": True}}
+    peer.zone_body = {"name": {"unexpected": True}, **usable_fields}
     result = update_zone(
         UpdateZoneParams(
             unique_zone_id="11111111-1111-4111-8111-111111111111",
@@ -592,6 +641,6 @@ def test_zone_metadata_failure_does_not_report_successful_write_as_failed(action
         asset,
     )
     assert result.get_status()
-    assert result.get_data() == []
+    assert result.get_data() == expected_rows
     assert "invalid response metadata was omitted" in result.get_message()
     assert any(event[0] == "PUT" for event in peer.events)

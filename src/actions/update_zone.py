@@ -75,19 +75,24 @@ def update_zone(params: UpdateZoneParams, soar: SOARClient, asset: Asset):
                 },
             )
             response = http_response.json() if http_response.content else {}
-        result = ActionResult(
-            True, "Successfully updated zone", param=params.model_dump()
-        )
+        message = "Successfully updated zone"
         try:
             output = UpdateZoneOutput(**response)
-        except ValidationError:
-            return ActionResult(
-                True,
-                "Successfully updated zone; invalid response metadata was omitted",
-                param=params.model_dump(),
-            )
-        else:
-            result.add_data(output.model_dump(include=set(response)))
+        except ValidationError as exc:
+            # Validation errors identify the top-level fields to omit. Keep
+            # successful fields and extra vendor metadata in the result.
+            invalid_fields = {error["loc"][0] for error in exc.errors()}
+            response = {
+                key: value
+                for key, value in response.items()
+                if key not in invalid_fields
+            }
+            message += "; invalid response metadata was omitted"
+            if not response:
+                return ActionResult(True, message, param=params.model_dump())
+            output = UpdateZoneOutput(**response)
+        result = ActionResult(True, message, param=params.model_dump())
+        result.add_data(output.model_dump(include=set(response)))
         return result
     except httpx2.TimeoutException:
         raise ActionFailure("Cylance API request timed out") from None
