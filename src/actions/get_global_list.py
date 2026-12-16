@@ -13,7 +13,7 @@
 # limitations under the License.
 from soar_sdk.exceptions import ActionFailure
 from .pagination import paginate
-from ._validators import validate_limit
+from ._validators import normalize_numeric_score, validate_limit
 from pydantic import NonNegativeInt, ConfigDict, field_validator
 from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
@@ -43,6 +43,11 @@ class GetGlobalListOutput(ActionOutput):
     model_config = ConfigDict(
         extra="allow", strict=True, validate_default=True, hide_input_in_errors=True
     )
+
+    @field_validator("cylance_score", mode="before")
+    @classmethod
+    def normalize_score(cls, value):
+        return normalize_numeric_score(value)
 
     name: str = OutputField(
         cef_types=["file name"],

@@ -16,6 +16,7 @@ from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
 from soar_sdk.action_results import ActionOutput, OutputField
 from soar_sdk.exceptions import ActionFailure
+from .response import get_api_payload
 from ..asset import Asset
 import httpx2
 from ..auth import get_authenticated_cylance_client
@@ -106,7 +107,7 @@ def get_system_info(
             raise ActionFailure("Invalid unique_device_id: expected a UUID") from exc
         with get_authenticated_cylance_client(asset) as client:
             http_response = client.get(f"/devices/v2/{device}")
-            response = http_response.json() if http_response.content else {}
+            response = get_api_payload(http_response)
         soar.set_summary(
             GetSystemInfoSummary(id=response["id"], is_safe=response["is_safe"])
         )

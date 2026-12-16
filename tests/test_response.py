@@ -24,7 +24,7 @@ import pytest
 from soar_sdk.exceptions import ActionFailure
 
 from src.actions.pagination import paginate
-from src.actions.response import validate_api_response
+from src.actions.response import get_api_payload, validate_api_response
 import contextlib
 
 
@@ -166,6 +166,20 @@ def test_pagination_rejects_invalid_collection(api_server, payload):
     handler.body = json.dumps(payload).encode()
     with pytest.raises(ActionFailure, match="page_items"):
         paginate(client, "/devices/v2")
+
+
+def test_pagination_reuses_rows_from_the_validated_response(api_server):
+    client, handler = api_server
+    handler.body = b'{"page_items":[{"name":"fixture"}]}'
+    validated_rows = []
+
+    def capture_rows(response):
+        validated_rows.extend(get_api_payload(response)["page_items"])
+
+    client.event_hooks["response"].append(capture_rows)
+    rows = paginate(client, "/devices/v2")
+    assert len(rows) == len(validated_rows) == 1
+    assert rows[0] is validated_rows[0]
 
 
 def test_valid_empty_page_and_actual_transport_timeout(api_server):

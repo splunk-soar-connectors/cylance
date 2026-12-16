@@ -13,6 +13,7 @@
 # limitations under the License.
 from pydantic import NonNegativeInt, ConfigDict, model_validator
 from soar_sdk.exceptions import ActionFailure
+from .response import get_api_payload
 from ._validators import SHA256
 from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
@@ -97,7 +98,7 @@ def get_file_info(
     try:
         with get_authenticated_cylance_client(asset) as client:
             http_response = client.get(f"/threats/v2/{params.hash}")
-            response = http_response.json() if http_response.content else {}
+            response = get_api_payload(http_response)
         soar.set_summary(GetFileInfoSummary(classification=response["classification"]))
         return GetFileInfoOutput(**response)
     except httpx2.TimeoutException:

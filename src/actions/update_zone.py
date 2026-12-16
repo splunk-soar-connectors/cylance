@@ -16,6 +16,7 @@ from soar_sdk.action_results import ActionOutput, OutputField, ActionResult
 from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
 from soar_sdk.exceptions import ActionFailure
+from .response import get_api_payload
 from ..asset import Asset
 import httpx2
 from ..auth import get_authenticated_cylance_client
@@ -74,7 +75,7 @@ def update_zone(params: UpdateZoneParams, soar: SOARClient, asset: Asset):
                     "criticality": params.criticality,
                 },
             )
-            response = http_response.json() if http_response.content else {}
+            response = get_api_payload(http_response)
         message = "Successfully updated zone"
         try:
             output = UpdateZoneOutput(**response)

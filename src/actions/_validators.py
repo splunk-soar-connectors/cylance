@@ -11,10 +11,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Validation helpers for caller-provided Cylance identifiers."""
+"""Validation helpers for Cylance inputs and response fields."""
 
 from uuid import UUID
 from typing import Annotated
+import math
 import re
 from pydantic import AfterValidator
 
@@ -42,3 +43,15 @@ def validate_sha256(value: str) -> str:
 
 
 SHA256 = Annotated[str, AfterValidator(validate_sha256)]
+
+
+def normalize_numeric_score(value):
+    """Accept quoted vendor scores while leaving other types to strict validation."""
+    if isinstance(value, str):
+        try:
+            value = float(value)
+        except ValueError:
+            raise ValueError("Invalid numeric Cylance score") from None
+        if not math.isfinite(value):
+            raise ValueError("Invalid numeric Cylance score")
+    return value

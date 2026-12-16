@@ -21,6 +21,8 @@ behavior; the guide does not specify 204 or a general error-envelope schema.
 import httpx2
 from soar_sdk.exceptions import ActionFailure
 
+_PAYLOAD_EXTENSION = "cylance.json_payload"
+
 _STATUS_GUIDANCE = {
     400: "Check the request parameters and JSON payload",
     403: "Check the application's permissions for this operation",
@@ -93,6 +95,11 @@ def _allows_empty_mutation(request):
     )
 
 
+def get_api_payload(response: httpx2.Response) -> dict:
+    """Return the resource object already decoded by the response hook."""
+    return response.extensions[_PAYLOAD_EXTENSION]
+
+
 def validate_api_response(response: httpx2.Response) -> None:
     """Reject status, malformed JSON, and missing consumed-object responses."""
     # Token responses and401 belong to native authentication's single retry.
@@ -113,6 +120,7 @@ def validate_api_response(response: httpx2.Response) -> None:
             and response.request.method == "GET"
             and response.request.url.path == "/users/v2"
         ):
+            response.extensions[_PAYLOAD_EXTENSION] = {}
             return
         raise ActionFailure("Cylance API returned an empty response")
     try:
@@ -121,3 +129,4 @@ def validate_api_response(response: httpx2.Response) -> None:
         raise ActionFailure("Cylance API returned an invalid JSON response") from None
     if not isinstance(payload, dict):
         raise ActionFailure("Cylance API returned an invalid JSON object response")
+    response.extensions[_PAYLOAD_EXTENSION] = payload

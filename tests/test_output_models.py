@@ -132,6 +132,16 @@ def test_global_list_accepts_observed_null_scores_and_preserves_extra_fields():
         GetGlobalListOutput(**{**payload, "cylance_score": {"invalid": True}})
 
 
+def test_global_list_normalizes_quoted_scores_without_weakening_validation():
+    payload = global_list_item()
+    assert (
+        GetGlobalListOutput(**{**payload, "cylance_score": "-1"}).cylance_score == -1.0
+    )
+    for invalid in (True, {}, "invalid", "NaN", "Infinity"):
+        with pytest.raises(ValidationError, match="cylance_score"):
+            GetGlobalListOutput(**{**payload, "cylance_score": invalid})
+
+
 def test_device_models_accept_observed_nullable_metadata():
     payload = endpoint()
     payload["products"][0]["status"] = None

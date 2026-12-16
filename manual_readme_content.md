@@ -32,6 +32,7 @@ Known response fields are validated; additional vendor fields are preserved.
 | --- | --- |
 | list endpoints, get system info, hunt file | IP/MAC element datapaths end in `.*`; values remain arrays. Update playbook datapath selections as needed. |
 | get file info, get global list | `av_industry` is numeric or null. Update string-based comparisons. |
+| get global list, list threats | Quoted `cylance_score` values are returned as numbers (for example, `"-0.900"` becomes `-0.9`). Use numeric comparisons in playbooks. Global-list scores can still be null. |
 | Native table actions | Column labels/order follow SDK declarations; explicit legacy Status columns are removed. Read action status from the result. |
 | get system info | `summary.id` is now populated. |
 

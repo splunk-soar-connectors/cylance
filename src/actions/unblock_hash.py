@@ -19,7 +19,7 @@ from soar_sdk.exceptions import ActionFailure
 from ._validators import SHA256
 from ..asset import Asset
 from .pagination import paginate
-from .response import CylanceAPIError
+from .response import CylanceAPIError, get_api_payload
 import httpx2
 from ..auth import get_authenticated_cylance_client
 
@@ -62,7 +62,7 @@ def unblock_hash(
                     "/globallists/v2",
                     json={"sha256": params.hash, "list_type": params.list_type},
                 )
-                response = http_response.json() if http_response.content else {}
+                response = get_api_payload(http_response)
             except ActionFailure as exc:
                 if "There's no entry for this threat" in str(exc):
                     soar.set_message("Hash is already unblocked")

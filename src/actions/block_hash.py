@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 from .pagination import paginate
-from .response import CylanceAPIError
+from .response import CylanceAPIError, get_api_payload
 from pydantic import ConfigDict, field_validator
 from soar_sdk.action_results import ActionOutput
 from soar_sdk.abstract import SOARClient
@@ -110,7 +110,7 @@ def block_hash(
                         }.get(params.category, params.category),
                     },
                 )
-                response = http_response.json() if http_response.content else {}
+                response = get_api_payload(http_response)
             except ActionFailure as exc:
                 if not (
                     isinstance(exc, CylanceAPIError) and exc.status_code == 409

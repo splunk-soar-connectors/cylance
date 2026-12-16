@@ -11,9 +11,8 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import math
 from .pagination import paginate
-from ._validators import validate_limit
+from ._validators import normalize_numeric_score, validate_limit
 from pydantic import NonNegativeInt, ConfigDict, field_validator
 from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
@@ -50,14 +49,7 @@ class ListThreatsOutput(ActionOutput):
     @field_validator("cylance_score", mode="before")
     @classmethod
     def normalize_numeric_score(cls, value):
-        if isinstance(value, str):
-            try:
-                value = float(value)
-            except ValueError:
-                raise ValueError("Invalid numeric Cylance score") from None
-            if not math.isfinite(value):
-                raise ValueError("Invalid numeric Cylance score")
-        return value
+        return normalize_numeric_score(value)
 
     name: str = OutputField(
         cef_types=["file name"],

@@ -14,6 +14,7 @@
 """Fetch bounded Cylance pages using an ordinary authenticated HTTPX client."""
 
 from soar_sdk.exceptions import ActionFailure
+from .response import get_api_payload
 from ._validators import validate_limit, validate_sha256
 
 
@@ -47,9 +48,7 @@ def paginate(client, endpoint, *, params=None, limit=None, require_complete=Fals
         # Verified global-list and resource APIs use these names. The documented
         # global-list pageNumber/pageSize aliases are ignored by observed tenants.
         query.update(page=page, page_size=200)
-        payload = client.get(endpoint, params=query).json()
-        if not isinstance(payload, dict):
-            raise ActionFailure("Cylance API returned an invalid page object")
+        payload = get_api_payload(client.get(endpoint, params=query))
         current = payload.get("page_items")
         if current is None:
             current = []
