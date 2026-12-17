@@ -12,11 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 from .pagination import paginate
-from ._validators import normalize_numeric_score, validate_limit
-from pydantic import NonNegativeInt, ConfigDict, field_validator
+from ._validators import normalize_numeric_score
+from pydantic import NonNegativeInt, SkipValidation
 from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
-from soar_sdk.action_results import ActionOutput, OutputField
+from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionOutput
 from soar_sdk.exceptions import ActionFailure
 from ..asset import Asset
 import httpx2
@@ -30,27 +30,13 @@ class ListThreatsParams(Params):
         primary=True,
         cef_types=["cylance device id"],
     )
-    limit: int | None = Param(
+    limit: SkipValidation[int | None] = Param(
         description="Number of results to fetch; positive integer. Unbounded requests stop at 10,000 items.",
         default=None,
     )
 
-    @field_validator("limit", mode="before")
-    @classmethod
-    def normalize_limit(cls, value):
-        return validate_limit(value)
 
-
-class ListThreatsOutput(ActionOutput):
-    model_config = ConfigDict(
-        extra="allow", strict=True, validate_default=True, hide_input_in_errors=True
-    )
-
-    @field_validator("cylance_score", mode="before")
-    @classmethod
-    def normalize_numeric_score(cls, value):
-        return normalize_numeric_score(value)
-
+class ListThreatsOutput(PermissiveActionOutput):
     name: str = OutputField(
         cef_types=["file name"],
         example_values=["2211.rar|2211/update/server.Dat"],
@@ -77,10 +63,6 @@ class ListThreatsOutput(ActionOutput):
 
 
 class GetThreatsSummary(ActionOutput):
-    model_config = ConfigDict(
-        extra="forbid", strict=True, validate_default=True, hide_input_in_errors=True
-    )
-
     num_threats: NonNegativeInt = OutputField()
 
 
@@ -97,7 +79,7 @@ def get_threats(
                 client, f"/devices/v2/{device}/threats", limit=params.limit
             )
         soar.set_summary(GetThreatsSummary(num_threats=len(items)))
-        return [ListThreatsOutput(**item) for item in items]
+        return [ListThreatsOutput(**normalize_numeric_score(item)) for item in items]
     except httpx2.TimeoutException:
         raise ActionFailure("Cylance API request timed out") from None
     except httpx2.RequestError:

@@ -11,10 +11,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from pydantic import ConfigDict
 from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
-from soar_sdk.action_results import ActionOutput, OutputField
+from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionOutput
 from soar_sdk.exceptions import ActionFailure
 from .response import get_api_payload
 from ..asset import Asset
@@ -31,11 +30,7 @@ class GetSystemInfoParams(Params):
     )
 
 
-class PolicyOutput(ActionOutput):
-    model_config = ConfigDict(
-        extra="allow", strict=True, validate_default=True, hide_input_in_errors=True
-    )
-
+class PolicyOutput(PermissiveActionOutput):
     id: str | None = OutputField(
         cef_types=["cylance policy id"],
         example_values=["00000000-0000-0000-0000-000000000000"],
@@ -43,21 +38,13 @@ class PolicyOutput(ActionOutput):
     name: str | None = OutputField(example_values=["Default"])
 
 
-class ProductsOutput(ActionOutput):
-    model_config = ConfigDict(
-        extra="allow", strict=True, validate_default=True, hide_input_in_errors=True
-    )
-
+class ProductsOutput(PermissiveActionOutput):
     name: str = OutputField(example_values=["protect"])
     status: str | None = OutputField(example_values=["Online"])
     version: str = OutputField(example_values=["2.0.1480"])
 
 
-class GetSystemInfoOutput(ActionOutput):
-    model_config = ConfigDict(
-        extra="allow", strict=True, validate_default=True, hide_input_in_errors=True
-    )
-
+class GetSystemInfoOutput(PermissiveActionOutput):
     name: str = OutputField(example_values=["Test user name"], column_name="Name")
     state: str = OutputField(example_values=["Online"], column_name="State")
     os_version: str = OutputField(
@@ -89,10 +76,6 @@ class GetSystemInfoOutput(ActionOutput):
 
 
 class GetSystemInfoSummary(ActionOutput):
-    model_config = ConfigDict(
-        extra="forbid", strict=True, validate_default=True, hide_input_in_errors=True
-    )
-
     id: str = OutputField(cef_types=["cylance device id"])
     is_safe: bool = OutputField()
 
@@ -108,9 +91,11 @@ def get_system_info(
         with get_authenticated_cylance_client(asset) as client:
             http_response = client.get(f"/devices/v2/{device}")
             response = get_api_payload(http_response)
-        soar.set_summary(
-            GetSystemInfoSummary(id=response["id"], is_safe=response["is_safe"])
-        )
+        device_id = response.get("id")
+        is_safe = response.get("is_safe")
+        if not isinstance(device_id, str) or not isinstance(is_safe, bool):
+            raise ActionFailure("Cylance API returned invalid system summary fields")
+        soar.set_summary(GetSystemInfoSummary(id=device_id, is_safe=is_safe))
         return GetSystemInfoOutput(**response)
     except httpx2.TimeoutException:
         raise ActionFailure("Cylance API request timed out") from None

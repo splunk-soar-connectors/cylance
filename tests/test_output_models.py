@@ -15,6 +15,9 @@
 
 import pytest
 from pydantic import ValidationError
+from soar_sdk.exceptions import ActionFailure
+
+from src.actions._validators import normalize_numeric_score
 
 from src.actions.block_hash import BlockHashOutput
 from src.actions.unblock_hash import UnblockHashOutput
@@ -23,7 +26,7 @@ from src.actions.list_endpoints import ListEndpointsOutput
 from src.actions.get_zones import ListZonesOutput
 from src.actions.get_global_list import GetGlobalListOutput
 from src.actions.get_system_info import GetSystemInfoOutput
-from src.actions.get_file_info import GetFileInfoOutput
+from src.actions.get_file_info import GetFileInfoOutput, normalize_quarantine_spelling
 
 from src.actions.get_policies import ListPoliciesOutput, GetPoliciesSummary
 from src.actions.get_threats import ListThreatsOutput, GetThreatsSummary
@@ -61,20 +64,16 @@ def test_endpoint_preserves_nested_vendor_fields_and_address_lists():
 
 
 @pytest.mark.parametrize("value", ["192.0.2.1", [1], {"address": "192.0.2.1"}])
-def test_endpoint_rejects_invalid_address_shapes(value):
+def test_endpoint_retains_unexpected_vendor_address_shapes(value):
     payload = endpoint()
     payload["ip_addresses"] = value
-    with pytest.raises(ValidationError):
-        ListEndpointsOutput(**payload)
+    assert ListEndpointsOutput(**payload).model_dump() == payload
 
 
-def test_nested_known_fields_are_validated_without_echoing_input():
+def test_endpoint_retains_unexpected_nested_vendor_data():
     payload = endpoint()
-    payload["policy"]["name"] = {"private-response-value": "do not echo"}
-    with pytest.raises(ValidationError) as exc:
-        ListEndpointsOutput(**payload)
-    assert "policy.name" in str(exc.value)
-    assert "private-response-value" not in str(exc.value)
+    payload["policy"]["name"] = {"label": "nested fixture"}
+    assert ListEndpointsOutput(**payload).model_dump() == payload
 
 
 @pytest.mark.parametrize("model", [BlockHashOutput, UnblockHashOutput])
@@ -84,7 +83,7 @@ def test_global_list_mutations_preserve_empty_and_unspecified_vendor_objects(mod
     assert model(**response).model_dump() == response
 
 
-def test_update_zone_validates_documented_fields_and_preserves_extras():
+def test_update_zone_model_preserves_supplied_fields_and_extras():
     response = {
         "name": "synthetic zone",
         "criticality": "Normal",
@@ -92,24 +91,17 @@ def test_update_zone_validates_documented_fields_and_preserves_extras():
         "revision": 3,
     }
     assert UpdateZoneOutput(**response).model_dump() == response
-    assert UpdateZoneOutput().model_dump() == {
-        "name": None,
-        "policy_id": None,
-        "criticality": None,
-    }
-    with pytest.raises(ValidationError):
-        UpdateZoneOutput(name={"invalid": True})
+    assert UpdateZoneOutput().model_dump() == {}
 
 
-def test_zone_rule_id_accepts_documented_null_but_rejects_objects():
+def test_zone_rule_id_preserves_null_and_vendor_variants():
     payload = zone()
     assert ListZonesOutput(**payload).zone_rule_id is None
-    payload["zone_rule_id"] = {"invalid": True}
-    with pytest.raises(ValidationError):
-        ListZonesOutput(**payload)
+    payload["zone_rule_id"] = {"variant": True}
+    assert ListZonesOutput(**payload).model_dump() == payload
 
 
-def test_list_zones_accepts_null_policy_id_without_coercing_other_types():
+def test_list_zones_preserves_null_and_vendor_policy_id_types():
     payload = zone()
     assert ListZonesOutput(**payload).model_dump()["policy_id"] == payload["policy_id"]
     assert (
@@ -117,8 +109,10 @@ def test_list_zones_accepts_null_policy_id_without_coercing_other_types():
         is None
     )
     for value in (False, 1, {}):
-        with pytest.raises(ValidationError, match="policy_id"):
-            ListZonesOutput(**{**payload, "policy_id": value})
+        assert (
+            ListZonesOutput(**{**payload, "policy_id": value}).model_dump()["policy_id"]
+            is value
+        )
 
 
 def test_global_list_accepts_observed_null_scores_and_preserves_extra_fields():
@@ -128,18 +122,23 @@ def test_global_list_accepts_observed_null_scores_and_preserves_extra_fields():
     assert data["av_industry"] is None
     assert data["cylance_score"] is None
     assert data["family"] is None
-    with pytest.raises(ValidationError):
-        GetGlobalListOutput(**{**payload, "cylance_score": {"invalid": True}})
 
 
-def test_global_list_normalizes_quoted_scores_without_weakening_validation():
+def test_global_list_normalizes_quoted_scores_before_constructing_output():
     payload = global_list_item()
+    payload["cylance_score"] = "-1"
     assert (
-        GetGlobalListOutput(**{**payload, "cylance_score": "-1"}).cylance_score == -1.0
+        GetGlobalListOutput(
+            **normalize_numeric_score(payload, nullable=True)
+        ).model_dump()["cylance_score"]
+        == -1.0
     )
+    assert payload["cylance_score"] == "-1"
     for invalid in (True, {}, "invalid", "NaN", "Infinity"):
-        with pytest.raises(ValidationError, match="cylance_score"):
-            GetGlobalListOutput(**{**payload, "cylance_score": invalid})
+        with pytest.raises(ActionFailure, match="numeric Cylance score"):
+            normalize_numeric_score(
+                {**payload, "cylance_score": invalid}, nullable=True
+            )
 
 
 def test_device_models_accept_observed_nullable_metadata():
@@ -171,8 +170,6 @@ def test_threat_antivirus_score_is_nullable_numeric_and_extras_survive(score):
     result = GetFileInfoOutput(**payload)
     assert result.model_dump()["av_industry"] == score
     assert result.model_dump()["family"] is None
-    with pytest.raises(ValidationError):
-        GetFileInfoOutput(**{**payload, "av_industry": {"invalid": True}})
 
 
 def zone():
@@ -297,7 +294,7 @@ def system_info():
         (HuntFileOutput, hunt_result, "id"),
     ],
 )
-def test_read_contracts_require_identity_and_preserve_extra_vendor_data(
+def test_read_outputs_keep_usable_rows_with_missing_fields_and_vendor_extras(
     model, payload_factory, identity
 ):
     payload = payload_factory()
@@ -307,21 +304,16 @@ def test_read_contracts_require_identity_and_preserve_extra_vendor_data(
         == payload["future_vendor_field"]
     )
     del payload[identity]
-    with pytest.raises(ValidationError) as exc:
-        model(**payload)
-    assert any(
-        error["loc"] == (identity,) for error in exc.value.errors(include_input=False)
-    )
+    assert model(**payload).model_dump() == payload
 
 
 @pytest.mark.parametrize(
     "field,value", [("is_safe", "true"), ("background_detection", 1)]
 )
-def test_system_info_does_not_coerce_boolean_fields(field, value):
+def test_system_info_preserves_vendor_boolean_field_values(field, value):
     payload = system_info()
     payload[field] = value
-    with pytest.raises(ValidationError):
-        GetSystemInfoOutput(**payload)
+    assert GetSystemInfoOutput(**payload).model_dump()[field] == value
 
 
 @pytest.mark.parametrize(
@@ -333,11 +325,10 @@ def test_system_info_does_not_coerce_boolean_fields(field, value):
         ("zone_count", -1),
     ],
 )
-def test_policy_counts_are_nonnegative_integers(field, value):
+def test_policy_output_preserves_vendor_count_values(field, value):
     payload = policy()
     payload[field] = value
-    with pytest.raises(ValidationError):
-        ListPoliciesOutput(**payload)
+    assert ListPoliciesOutput(**payload).model_dump()[field] == value
 
 
 @pytest.mark.parametrize(
@@ -349,11 +340,10 @@ def test_policy_counts_are_nonnegative_integers(field, value):
         ("cylance_score", "-0.5"),
     ],
 )
-def test_file_info_rejects_invalid_size_and_coerced_score(field, value):
+def test_file_info_preserves_vendor_size_and_score_values(field, value):
     payload = file_info()
     payload[field] = value
-    with pytest.raises(ValidationError):
-        GetFileInfoOutput(**payload)
+    assert GetFileInfoOutput(**payload).model_dump()[field] == value
 
 
 @pytest.mark.parametrize(
@@ -369,20 +359,14 @@ def test_file_info_rejects_invalid_size_and_coerced_score(field, value):
 )
 def test_computed_counts_require_nonnegative_integers(model, field):
     assert model(**{field: 0}).model_dump() == {field: 0}
-    with pytest.raises(ValidationError):
-        model()
-    for value in (None, True, "1", 1.5, -1):
+    for value in (1.5, -1):
         with pytest.raises(ValidationError):
             model(**{field: value})
 
 
-def test_download_summary_requires_complete_vault_result():
+def test_download_summary_serializes_the_vault_result():
     expected = {"name": "synthetic.bin", "size": 0, "vault_id": "synthetic-vault-id"}
     assert GetFileSummary(**expected).model_dump() == expected
-    for field in expected:
-        incomplete = {k: v for k, v in expected.items() if k != field}
-        with pytest.raises(ValidationError):
-            GetFileSummary(**incomplete)
     with pytest.raises(ValidationError):
         GetFileSummary(**{**expected, "size": -1})
 
@@ -398,43 +382,47 @@ def test_system_info_accepts_observed_null_modification_date_without_coercion():
     )
     for invalid in (False, 123, {}, []):
         payload["date_last_modified"] = invalid
-        with pytest.raises(ValidationError):
-            GetSystemInfoOutput(**payload)
+        assert (
+            GetSystemInfoOutput(**payload).model_dump()["date_last_modified"] == invalid
+        )
 
 
 @pytest.mark.parametrize("flag", [True, False])
 def test_file_info_preserves_supplied_quarantine_alias_with_canonical_output(flag):
     payload = file_info()
-    assert "global_quarantine" not in GetFileInfoOutput(**payload).model_dump()
+    assert "global_quarantine" not in normalize_quarantine_spelling(payload)
     payload.pop("global_quarantined")
     payload["global_quarantine"] = flag
-    result = GetFileInfoOutput(**payload).model_dump()
+    result = GetFileInfoOutput(**normalize_quarantine_spelling(payload)).model_dump()
     assert result["global_quarantined"] is flag
     assert result["global_quarantine"] is flag
-    both = GetFileInfoOutput(**{**payload, "global_quarantined": flag}).model_dump()
-    assert both == result
-    with pytest.raises(ValidationError):
-        GetFileInfoOutput(**{**payload, "global_quarantined": not flag})
-    with pytest.raises(ValidationError):
-        GetFileInfoOutput(**{**payload, "global_quarantined": 1})
-    with pytest.raises(ValidationError):
-        GetFileInfoOutput(**{**payload, "global_quarantine": "true"})
-
-
-def test_threat_numeric_text_normalizes_without_permissive_output():
-    payload = threat()
     assert (
-        ListThreatsOutput(**{**payload, "cylance_score": "-0.900"}).cylance_score
+        normalize_quarantine_spelling({**payload, "global_quarantined": flag}) == result
+    )
+    with pytest.raises(ActionFailure, match="Conflicting"):
+        normalize_quarantine_spelling({**payload, "global_quarantined": not flag})
+    with pytest.raises(ActionFailure, match="Conflicting"):
+        normalize_quarantine_spelling({**payload, "global_quarantined": 1})
+    with pytest.raises(ActionFailure, match="Invalid global quarantine flag"):
+        normalize_quarantine_spelling({**payload, "global_quarantine": "true"})
+
+
+def test_threat_normalizes_quoted_scores_before_constructing_output():
+    payload = {**threat(), "cylance_score": "-0.900"}
+    assert (
+        ListThreatsOutput(**normalize_numeric_score(payload)).model_dump()[
+            "cylance_score"
+        ]
         == -0.9
     )
     for invalid in ["NaN", "inf", "not-a-score", True, {}, None]:
-        with pytest.raises(ValidationError):
-            ListThreatsOutput(**{**payload, "cylance_score": invalid})
+        with pytest.raises(ActionFailure, match="numeric Cylance score"):
+            normalize_numeric_score({**payload, "cylance_score": invalid})
 
 
-def test_hunt_unassigned_policy_fixture_stays_typed():
+def test_hunt_retains_null_policy_and_other_vendor_values():
     payload = hunt_result()
     payload["policy_id"] = None
     assert HuntFileOutput(**payload).policy_id is None
-    with pytest.raises(ValidationError):
-        HuntFileOutput(**{**payload, "policy_id": {"bad": True}})
+    payload["policy_id"] = {"variant": True}
+    assert HuntFileOutput(**payload).model_dump() == payload

@@ -33,6 +33,9 @@ from soar_sdk.params import MakeRequestParams
 
 from src.actions.make_request import make_request
 from src.actions.block_hash import BlockHashParams, block_hash
+from src.actions.get_file import GetFileParams, get_file
+from src.actions.get_file_info import GetFileInfoParams, get_file_info
+from src.actions.hunt_file import HuntFileParams, hunt_file
 from src.actions.update_zone import UpdateZoneParams, update_zone
 from src.actions.list_endpoints import ListEndpointsParams, list_endpoints
 from src.actions.unblock_hash import UnblockHashParams, unblock_hash
@@ -292,9 +295,41 @@ def test_actual_block_conflict_verifies_state_without_error_envelope(
     assert any(event[0] == "GET" for event in peer.events)
 
 
-def test_actual_list_endpoints_preserves_unassigned_policy(action_peer):
+@pytest.mark.parametrize(
+    "action,params_type,fields",
+    [
+        (
+            block_hash,
+            BlockHashParams,
+            {"list_type": "GlobalQuarantine", "reason": "fixture"},
+        ),
+        (unblock_hash, UnblockHashParams, {"list_type": "GlobalQuarantine"}),
+        (get_file, GetFileParams, {}),
+        (get_file_info, GetFileInfoParams, {}),
+        (hunt_file, HuntFileParams, {}),
+    ],
+)
+def test_hash_actions_reject_invalid_hash_before_network(
+    action_peer, action, params_type, fields
+):
+    peer, asset, soar = action_peer
+    with pytest.raises(ActionFailure, match="SHA-256"):
+        action(params_type(hash="../file", **fields), soar, asset)
+    assert peer.events == []
+
+
+@pytest.mark.parametrize("limit", [True, 1.0, "1.5", " 1", 0])
+def test_pagination_validates_uncoerced_limits_before_network(action_peer, limit):
+    peer, asset, soar = action_peer
+    with pytest.raises(ActionFailure, match="non-zero positive integer"):
+        list_endpoints(ListEndpointsParams(limit=limit), soar, asset)
+    assert peer.events == []
+
+
+@pytest.mark.parametrize("limit", [None, "", "1", 1])
+def test_actual_list_endpoints_preserves_unassigned_policy(action_peer, limit):
     _peer, asset, soar = action_peer
-    result = list_endpoints(ListEndpointsParams(limit=1), soar, asset)
+    result = list_endpoints(ListEndpointsParams(limit=limit), soar, asset)
     assert len(result) == 1
     assert result[0].model_dump()["policy"]["id"] is None
     assert result[0].model_dump()["id"] == "11111111-1111-4111-8111-111111111111"

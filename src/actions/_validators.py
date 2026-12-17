@@ -14,10 +14,9 @@
 """Validation helpers for Cylance inputs and response fields."""
 
 from uuid import UUID
-from typing import Annotated
 import math
 import re
-from pydantic import AfterValidator
+from soar_sdk.exceptions import ActionFailure
 
 
 def normalize_uuid(value: str) -> str:
@@ -35,23 +34,33 @@ def validate_limit(limit):
 
 
 def validate_sha256(value: str) -> str:
-    if not re.fullmatch(r"[A-Fa-f0-9]{64}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Fa-f0-9]{64}", value):
         raise ValueError(
             "Expected a SHA-256 hash with exactly 64 hexadecimal characters"
         )
     return value
 
 
-SHA256 = Annotated[str, AfterValidator(validate_sha256)]
+def validate_action_hash(value: str) -> str:
+    try:
+        return validate_sha256(value)
+    except ValueError as exc:
+        raise ActionFailure(str(exc)) from None
 
 
-def normalize_numeric_score(value):
-    """Accept quoted vendor scores while leaving other types to strict validation."""
+def normalize_numeric_score(item, *, nullable=False):
+    """Normalize a score before the permissive output retains the response."""
+    value = item.get("cylance_score")
+    if value is None and nullable:
+        return item
     if isinstance(value, str):
         try:
             value = float(value)
         except ValueError:
-            raise ValueError("Invalid numeric Cylance score") from None
+            raise ActionFailure("Invalid numeric Cylance score") from None
         if not math.isfinite(value):
-            raise ValueError("Invalid numeric Cylance score")
-    return value
+            raise ActionFailure("Invalid numeric Cylance score")
+        return {**item, "cylance_score": value}
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ActionFailure("Invalid numeric Cylance score")
+    return item

@@ -13,19 +13,18 @@
 # limitations under the License.
 from .pagination import paginate
 from .response import CylanceAPIError, get_api_payload
-from pydantic import ConfigDict, field_validator
-from soar_sdk.action_results import ActionOutput
+from soar_sdk.action_results import PermissiveActionOutput
 from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
 from soar_sdk.exceptions import ActionFailure
-from ._validators import SHA256
+from ._validators import validate_action_hash
 from ..asset import Asset
 import httpx2
 from ..auth import get_authenticated_cylance_client
 
 
 class BlockHashParams(Params):
-    hash: SHA256 = Param(
+    hash: str = Param(
         description="SHA256 hash for the threat",
         primary=True,
         cef_types=["sha256"],
@@ -54,24 +53,17 @@ class BlockHashParams(Params):
         column_name="Category",
     )
 
-    @field_validator("category", mode="before")
-    @classmethod
-    def normalize_category_default(cls, value):
-        return "None" if value is None else value
 
-
-class BlockHashOutput(ActionOutput):
+class BlockHashOutput(PermissiveActionOutput):
     """No response fields are specified by the global-list mutation API."""
-
-    model_config = ConfigDict(
-        extra="allow", strict=True, validate_default=True, hide_input_in_errors=True
-    )
 
 
 def block_hash(
     params: BlockHashParams, soar: SOARClient, asset: Asset
 ) -> list[BlockHashOutput]:
-    if params.list_type == "GlobalSafe" and params.category not in {
+    file_hash = validate_action_hash(params.hash)
+    category = "None" if params.category is None else params.category
+    if params.list_type == "GlobalSafe" and category not in {
         "Admin Tool",
         "Commerical Software",
         "Commercial Software",
@@ -97,7 +89,7 @@ def block_hash(
                 http_response = client.post(
                     "/globallists/v2",
                     json={
-                        "sha256": params.hash,
+                        "sha256": file_hash,
                         "list_type": params.list_type,
                         "reason": params.reason,
                         "category": {
@@ -107,7 +99,7 @@ def block_hash(
                             "Internal Application": "InternalApplication",
                             "Operating System": "OperatingSystem",
                             "Security Software": "SecuritySoftware",
-                        }.get(params.category, params.category),
+                        }.get(category, category),
                     },
                 )
                 response = get_api_payload(http_response)
@@ -137,7 +129,7 @@ def block_hash(
                             "Unable to verify the hash's current global list"
                         ) from verify_error
                     if any(
-                        str(item.get("sha256", "")).lower() == params.hash.lower()
+                        str(item.get("sha256", "")).lower() == file_hash.lower()
                         for item in items
                     ):
                         if list_type != params.list_type:

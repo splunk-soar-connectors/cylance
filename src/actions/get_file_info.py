@@ -11,43 +11,25 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from pydantic import NonNegativeInt, ConfigDict, model_validator
+from pydantic import NonNegativeInt
 from soar_sdk.exceptions import ActionFailure
 from .response import get_api_payload
-from ._validators import SHA256
+from ._validators import validate_action_hash
 from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
-from soar_sdk.action_results import ActionOutput, OutputField
+from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionOutput
 from ..asset import Asset
 import httpx2
 from ..auth import get_authenticated_cylance_client
 
 
 class GetFileInfoParams(Params):
-    hash: SHA256 = Param(
+    hash: str = Param(
         description="SHA256 hash of file", primary=True, cef_types=["sha256"]
     )
 
 
-class GetFileInfoOutput(ActionOutput):
-    model_config = ConfigDict(
-        extra="allow", strict=True, validate_default=True, hide_input_in_errors=True
-    )
-
-    @model_validator(mode="before")
-    @classmethod
-    def normalize_quarantine_spelling(cls, value):
-        if isinstance(value, dict) and "global_quarantine" in value:
-            value = dict(value)
-            alias = value["global_quarantine"]
-            if (
-                "global_quarantined" in value
-                and value["global_quarantined"] is not alias
-            ):
-                raise ValueError("Conflicting global quarantine flags")
-            value["global_quarantined"] = alias
-        return value
-
+class GetFileInfoOutput(PermissiveActionOutput):
     cylance_score: float = OutputField(example_values=[-1], column_name="Cylance Score")
     global_quarantined: bool = OutputField(
         example_values=[True], column_name="Global Quarantined"
@@ -85,21 +67,33 @@ class GetFileInfoOutput(ActionOutput):
 
 
 class GetFileInfoSummary(ActionOutput):
-    model_config = ConfigDict(
-        extra="forbid", strict=True, validate_default=True, hide_input_in_errors=True
-    )
-
     classification: str = OutputField(column_name="Classification")
+
+
+def normalize_quarantine_spelling(response):
+    if "global_quarantine" in response:
+        flag = response["global_quarantine"]
+        if response.get("global_quarantined", flag) is not flag:
+            raise ActionFailure("Conflicting global quarantine flags")
+        response = {**response, "global_quarantined": flag}
+    if not isinstance(response.get("global_quarantined"), bool):
+        raise ActionFailure("Invalid global quarantine flag")
+    return response
 
 
 def get_file_info(
     params: GetFileInfoParams, soar: SOARClient, asset: Asset
 ) -> GetFileInfoOutput:
+    file_hash = validate_action_hash(params.hash)
     try:
         with get_authenticated_cylance_client(asset) as client:
-            http_response = client.get(f"/threats/v2/{params.hash}")
+            http_response = client.get(f"/threats/v2/{file_hash}")
             response = get_api_payload(http_response)
-        soar.set_summary(GetFileInfoSummary(classification=response["classification"]))
+        response = normalize_quarantine_spelling(response)
+        classification = response.get("classification")
+        if not isinstance(classification, str):
+            raise ActionFailure("Cylance API returned an invalid classification")
+        soar.set_summary(GetFileInfoSummary(classification=classification))
         return GetFileInfoOutput(**response)
     except httpx2.TimeoutException:
         raise ActionFailure("Cylance API request timed out") from None

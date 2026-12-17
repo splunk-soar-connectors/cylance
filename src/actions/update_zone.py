@@ -11,8 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from pydantic import ConfigDict, ValidationError
-from soar_sdk.action_results import ActionOutput, OutputField, ActionResult
+from soar_sdk.action_results import OutputField, ActionResult, PermissiveActionOutput
 from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
 from soar_sdk.exceptions import ActionFailure
@@ -48,12 +47,8 @@ class UpdateZoneParams(Params):
     )
 
 
-class UpdateZoneOutput(ActionOutput):
+class UpdateZoneOutput(PermissiveActionOutput):
     """Documented zone fields, optional because empty legacy successes are accepted."""
-
-    model_config = ConfigDict(
-        extra="allow", strict=True, validate_default=True, hide_input_in_errors=True
-    )
 
     name: str | None = OutputField()
     policy_id: str | None = OutputField(cef_types=["cylance policy id"])
@@ -77,23 +72,21 @@ def update_zone(params: UpdateZoneParams, soar: SOARClient, asset: Asset):
             )
             response = get_api_payload(http_response)
         message = "Successfully updated zone"
-        try:
-            output = UpdateZoneOutput(**response)
-        except ValidationError as exc:
-            # Validation errors identify the top-level fields to omit. Keep
-            # successful fields and extra vendor metadata in the result.
-            invalid_fields = {error["loc"][0] for error in exc.errors()}
+        invalid_fields = {
+            key
+            for key in ("name", "policy_id", "criticality")
+            if (value := response.get(key)) is not None and not isinstance(value, str)
+        }
+        if invalid_fields:
             response = {
                 key: value
                 for key, value in response.items()
                 if key not in invalid_fields
             }
             message += "; invalid response metadata was omitted"
-            if not response:
-                return ActionResult(True, message, param=params.model_dump())
-            output = UpdateZoneOutput(**response)
         result = ActionResult(True, message, param=params.model_dump())
-        result.add_data(output.model_dump(include=set(response)))
+        if response or not invalid_fields:
+            result.add_data(UpdateZoneOutput(**response).model_dump())
         return result
     except httpx2.TimeoutException:
         raise ActionFailure("Cylance API request timed out") from None

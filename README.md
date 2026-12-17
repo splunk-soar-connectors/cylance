@@ -36,7 +36,7 @@ the action.
 ### Upgrading to 3.0
 
 Requires SOAR 7.0.0+ and Python 3.13. Existing action parameters are retained.
-Known response fields are validated; additional vendor fields are preserved.
+Vendor response rows retain additional fields and values so usable data stays available when Cylance varies a response.
 
 | Actions | Migration consideration |
 | --- | --- |

@@ -11,12 +11,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from pydantic import ConfigDict
-from soar_sdk.action_results import ActionOutput
+from soar_sdk.action_results import PermissiveActionOutput
 from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
 from soar_sdk.exceptions import ActionFailure
-from ._validators import SHA256
+from ._validators import validate_action_hash
 from ..asset import Asset
 from .pagination import paginate
 from .response import CylanceAPIError, get_api_payload
@@ -25,7 +24,7 @@ from ..auth import get_authenticated_cylance_client
 
 
 class UnblockHashParams(Params):
-    hash: SHA256 = Param(
+    hash: str = Param(
         description="SHA256 hash for the threat",
         primary=True,
         cef_types=["sha256"],
@@ -38,17 +37,14 @@ class UnblockHashParams(Params):
     )
 
 
-class UnblockHashOutput(ActionOutput):
+class UnblockHashOutput(PermissiveActionOutput):
     """No response fields are specified by the global-list mutation API."""
-
-    model_config = ConfigDict(
-        extra="allow", strict=True, validate_default=True, hide_input_in_errors=True
-    )
 
 
 def unblock_hash(
     params: UnblockHashParams, soar: SOARClient, asset: Asset
 ) -> list[UnblockHashOutput]:
+    file_hash = validate_action_hash(params.hash)
     list_type_id = {"GlobalQuarantine": 0, "GlobalSafe": 1}.get(params.list_type)
     if list_type_id is None:
         raise ActionFailure(
@@ -60,7 +56,7 @@ def unblock_hash(
                 http_response = client.request(
                     "DELETE",
                     "/globallists/v2",
-                    json={"sha256": params.hash, "list_type": params.list_type},
+                    json={"sha256": file_hash, "list_type": params.list_type},
                 )
                 response = get_api_payload(http_response)
             except ActionFailure as exc:
@@ -80,7 +76,7 @@ def unblock_hash(
                             "Unable to verify the hash's current global list"
                         ) from verify_error
                     if any(
-                        str(item.get("sha256", "")).lower() == params.hash.lower()
+                        str(item.get("sha256", "")).lower() == file_hash.lower()
                         for item in items
                     ):
                         raise

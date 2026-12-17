@@ -19,19 +19,19 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from zipfile import ZipFile
 import httpx2
-from pydantic import ConfigDict, NonNegativeInt
+from pydantic import NonNegativeInt
 from soar_sdk.abstract import SOARClient
 from soar_sdk.params import Param, Params
 from soar_sdk.action_results import ActionOutput, OutputField
 from soar_sdk.exceptions import ActionFailure
 from .response import get_api_payload
-from ._validators import SHA256
+from ._validators import validate_action_hash
 from ..asset import Asset
 from ..auth import get_authenticated_cylance_client
 
 
 class GetFileParams(Params):
-    hash: SHA256 = Param(
+    hash: str = Param(
         description="SHA256 hash of file to download",
         primary=True,
         cef_types=["sha256"],
@@ -39,10 +39,6 @@ class GetFileParams(Params):
 
 
 class GetFileSummary(ActionOutput):
-    model_config = ConfigDict(
-        extra="forbid", strict=True, validate_default=True, hide_input_in_errors=True
-    )
-
     name: str = OutputField()
     size: NonNegativeInt = OutputField()
     vault_id: str = OutputField(cef_types=["sha1", "vault id"], column_name="Vault ID")
@@ -206,13 +202,14 @@ def download_to_vault(url, base_url, expected_hash, soar):
 def get_file(
     params: GetFileParams, soar: SOARClient, asset: Asset
 ) -> list[ActionOutput]:
+    file_hash = validate_action_hash(params.hash)
     try:
         with get_authenticated_cylance_client(asset) as client:
-            http_response = client.get(f"/threats/v2/download/{params.hash}")
+            http_response = client.get(f"/threats/v2/download/{file_hash}")
             response = get_api_payload(http_response)
             try:
                 vault_id, name, size = download_to_vault(
-                    response.get("url"), str(client.base_url), params.hash, soar
+                    response.get("url"), str(client.base_url), file_hash, soar
                 )
             except ActionFailure as exc:
                 raise ActionFailure(f"Failed to add file to vault: {exc}") from exc
