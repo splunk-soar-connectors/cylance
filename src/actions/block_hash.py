@@ -55,7 +55,10 @@ class BlockHashParams(Params):
 
 
 class BlockHashOutput(PermissiveActionOutput):
-    """No response fields are specified by the global-list mutation API."""
+    """Preserve the legacy raw response in action_result.data.
+
+    The Add to Global List docs define no response fields for POST /globallists/v2.
+    """
 
 
 def block_hash(
