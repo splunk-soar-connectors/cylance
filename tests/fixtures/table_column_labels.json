@@ -1,0 +1,27 @@
+{
+  "unblock_hash": {
+    "action_result.parameter.hash": "SHA256 Hash",
+    "action_result.parameter.list_type": "Hash's Previous List"
+  },
+  "block_hash": {
+    "action_result.parameter.category": "Category",
+    "action_result.parameter.hash": "SHA256 Hash",
+    "action_result.parameter.list_type": "List Type",
+    "action_result.parameter.reason": "Reason"
+  },
+  "get_file": {
+    "action_result.summary.vault_id": "Vault ID"
+  },
+  "get_file_info": {
+    "action_result.data.*.cylance_score": "Cylance Score",
+    "action_result.data.*.global_quarantined": "Global Quarantined",
+    "action_result.data.*.name": "Name",
+    "action_result.data.*.sub_classification": "Sub Classification",
+    "action_result.summary.classification": "Classification"
+  },
+  "update_zone": {
+    "action_result.parameter.criticality": "Updated Criticality",
+    "action_result.parameter.name": "Zone Name",
+    "action_result.parameter.unique_zone_id": "Zone ID"
+  }
+}
