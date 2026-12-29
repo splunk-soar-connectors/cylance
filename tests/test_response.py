@@ -46,9 +46,7 @@ def api_server():
                 if Handler.pages is None:
                     self.wfile.write(Handler.body)
                 else:
-                    page = int(
-                        parse_qs(urlsplit(self.path).query).get("page", ["1"])[0]
-                    )
+                    page = int(parse_qs(urlsplit(self.path).query).get("page", ["1"])[0])
                     self.wfile.write(json.dumps(Handler.pages[page]).encode())
 
         do_POST = do_GET
@@ -192,15 +190,11 @@ def test_valid_empty_page_and_actual_transport_timeout(api_server):
 
 
 @pytest.mark.parametrize("payload", [{}, {"page_items": None}, {"page_items": []}])
-def test_legacy_empty_pages_are_accepted_without_advertised_later_pages(
-    api_server, payload
-):
+def test_legacy_empty_pages_are_accepted_without_advertised_later_pages(api_server, payload):
     client, handler = api_server
     handler.body = json.dumps(payload).encode()
     assert paginate(client, "/devices/v2") == []
-    with pytest.raises(
-        ActionFailure, match=r"verification page|complete pagination metadata"
-    ):
+    with pytest.raises(ActionFailure, match=r"verification page|complete pagination metadata"):
         paginate(client, "/globallists/v2", require_complete=True)
 
 
@@ -221,8 +215,7 @@ def test_short_pages_follow_advertised_pages_and_verify_completeness(api_server)
         },
     }
     assert [
-        row["sha256"]
-        for row in paginate(client, "/globallists/v2", require_complete=True)
+        row["sha256"] for row in paginate(client, "/globallists/v2", require_complete=True)
     ] == ["0" * 64, "1" * 64]
     assert handler.requests == 2
     handler.pages[2]["page_number"] = 1

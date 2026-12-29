@@ -49,9 +49,7 @@ def endpoint():
         "ip_addresses": ["192.0.2.1", "2001:db8::1"],
         "mac_addresses": ["00-00-5E-00-53-01"],
         "policy": {"id": None, "name": None, "vendor_policy_field": {"enabled": True}},
-        "products": [
-            {"name": "protect", "status": "Online", "version": "3.0", "vendor_build": 1}
-        ],
+        "products": [{"name": "protect", "status": "Online", "version": "3.0", "vendor_build": 1}],
         "vendor_endpoint_field": {"values": [1, None, "value"]},
     }
 
@@ -104,15 +102,9 @@ def test_zone_rule_id_preserves_null_and_vendor_variants():
 def test_list_zones_preserves_null_and_vendor_policy_id_types():
     payload = zone()
     assert ListZonesOutput(**payload).model_dump()["policy_id"] == payload["policy_id"]
-    assert (
-        ListZonesOutput(**{**payload, "policy_id": None}).model_dump()["policy_id"]
-        is None
-    )
+    assert ListZonesOutput(**{**payload, "policy_id": None}).model_dump()["policy_id"] is None
     for value in (False, 1, {}):
-        assert (
-            ListZonesOutput(**{**payload, "policy_id": value}).model_dump()["policy_id"]
-            is value
-        )
+        assert ListZonesOutput(**{**payload, "policy_id": value}).model_dump()["policy_id"] is value
 
 
 def test_global_list_accepts_observed_null_scores_and_preserves_extra_fields():
@@ -128,17 +120,15 @@ def test_global_list_normalizes_quoted_scores_before_constructing_output():
     payload = global_list_item()
     payload["cylance_score"] = "-1"
     assert (
-        GetGlobalListOutput(
-            **normalize_numeric_score(payload, nullable=True)
-        ).model_dump()["cylance_score"]
+        GetGlobalListOutput(**normalize_numeric_score(payload, nullable=True)).model_dump()[
+            "cylance_score"
+        ]
         == -1.0
     )
     assert payload["cylance_score"] == "-1"
     for invalid in (True, {}, "invalid", "NaN", "Infinity"):
         with pytest.raises(ActionFailure, match="numeric Cylance score"):
-            normalize_numeric_score(
-                {**payload, "cylance_score": invalid}, nullable=True
-            )
+            normalize_numeric_score({**payload, "cylance_score": invalid}, nullable=True)
 
 
 def test_device_models_accept_observed_nullable_metadata():
@@ -299,17 +289,12 @@ def test_read_outputs_keep_usable_rows_with_missing_fields_and_vendor_extras(
 ):
     payload = payload_factory()
     payload["future_vendor_field"] = {"values": [1, None]}
-    assert (
-        model(**payload).model_dump()["future_vendor_field"]
-        == payload["future_vendor_field"]
-    )
+    assert model(**payload).model_dump()["future_vendor_field"] == payload["future_vendor_field"]
     del payload[identity]
     assert model(**payload).model_dump() == payload
 
 
-@pytest.mark.parametrize(
-    "field,value", [("is_safe", "true"), ("background_detection", 1)]
-)
+@pytest.mark.parametrize("field,value", [("is_safe", "true"), ("background_detection", 1)])
 def test_system_info_preserves_vendor_boolean_field_values(field, value):
     payload = system_info()
     payload[field] = value
@@ -376,15 +361,10 @@ def test_system_info_accepts_observed_null_modification_date_without_coercion():
     payload["date_last_modified"] = None
     assert GetSystemInfoOutput(**payload).model_dump()["date_last_modified"] is None
     payload["date_last_modified"] = "2026-01-01T00:00:00"
-    assert (
-        GetSystemInfoOutput(**payload).date_last_modified
-        == payload["date_last_modified"]
-    )
+    assert GetSystemInfoOutput(**payload).date_last_modified == payload["date_last_modified"]
     for invalid in (False, 123, {}, []):
         payload["date_last_modified"] = invalid
-        assert (
-            GetSystemInfoOutput(**payload).model_dump()["date_last_modified"] == invalid
-        )
+        assert GetSystemInfoOutput(**payload).model_dump()["date_last_modified"] == invalid
 
 
 @pytest.mark.parametrize("flag", [True, False])
@@ -396,9 +376,7 @@ def test_file_info_preserves_supplied_quarantine_alias_with_canonical_output(fla
     result = GetFileInfoOutput(**normalize_quarantine_spelling(payload)).model_dump()
     assert result["global_quarantined"] is flag
     assert result["global_quarantine"] is flag
-    assert (
-        normalize_quarantine_spelling({**payload, "global_quarantined": flag}) == result
-    )
+    assert normalize_quarantine_spelling({**payload, "global_quarantined": flag}) == result
     with pytest.raises(ActionFailure, match="Conflicting"):
         normalize_quarantine_spelling({**payload, "global_quarantined": not flag})
     with pytest.raises(ActionFailure, match="Conflicting"):
@@ -410,10 +388,7 @@ def test_file_info_preserves_supplied_quarantine_alias_with_canonical_output(fla
 def test_threat_normalizes_quoted_scores_before_constructing_output():
     payload = {**threat(), "cylance_score": "-0.900"}
     assert (
-        ListThreatsOutput(**normalize_numeric_score(payload)).model_dump()[
-            "cylance_score"
-        ]
-        == -0.9
+        ListThreatsOutput(**normalize_numeric_score(payload)).model_dump()["cylance_score"] == -0.9
     )
     for invalid in ["NaN", "inf", "not-a-score", True, {}, None]:
         with pytest.raises(ActionFailure, match="numeric Cylance score"):

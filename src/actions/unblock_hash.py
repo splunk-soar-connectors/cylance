@@ -47,9 +47,7 @@ def unblock_hash(
     file_hash = validate_action_hash(params.hash)
     list_type_id = {"GlobalQuarantine": 0, "GlobalSafe": 1}.get(params.list_type)
     if list_type_id is None:
-        raise ActionFailure(
-            "Invalid list_type: expected GlobalQuarantine or GlobalSafe"
-        )
+        raise ActionFailure("Invalid list_type: expected GlobalQuarantine or GlobalSafe")
     try:
         with get_authenticated_cylance_client(asset) as client:
             try:
@@ -76,8 +74,7 @@ def unblock_hash(
                             "Unable to verify the hash's current global list"
                         ) from verify_error
                     if any(
-                        str(item.get("sha256", "")).lower() == file_hash.lower()
-                        for item in items
+                        str(item.get("sha256", "")).lower() == file_hash.lower() for item in items
                     ):
                         raise
                 else:

@@ -61,9 +61,7 @@ class BlockHashOutput(PermissiveActionOutput):
     """
 
 
-def block_hash(
-    params: BlockHashParams, soar: SOARClient, asset: Asset
-) -> list[BlockHashOutput]:
+def block_hash(params: BlockHashParams, soar: SOARClient, asset: Asset) -> list[BlockHashOutput]:
     file_hash = validate_action_hash(params.hash)
     category = "None" if params.category is None else params.category
     if params.list_type == "GlobalSafe" and category not in {
@@ -83,9 +81,7 @@ def block_hash(
     }:
         raise ActionFailure("Invalid category for the Cylance global list")
     if params.list_type not in {"GlobalQuarantine", "GlobalSafe"}:
-        raise ActionFailure(
-            "Invalid list_type: expected GlobalQuarantine or GlobalSafe"
-        )
+        raise ActionFailure("Invalid list_type: expected GlobalQuarantine or GlobalSafe")
     try:
         with get_authenticated_cylance_client(asset) as client:
             try:
@@ -113,18 +109,14 @@ def block_hash(
                     raise
                 for list_type in (
                     params.list_type,
-                    "GlobalSafe"
-                    if params.list_type == "GlobalQuarantine"
-                    else "GlobalQuarantine",
+                    "GlobalSafe" if params.list_type == "GlobalQuarantine" else "GlobalQuarantine",
                 ):
                     try:
                         items = paginate(
                             client,
                             "/globallists/v2",
                             params={
-                                "listTypeId": {"GlobalQuarantine": 0, "GlobalSafe": 1}[
-                                    list_type
-                                ]
+                                "listTypeId": {"GlobalQuarantine": 0, "GlobalSafe": 1}[list_type]
                             },
                         )
                     except ActionFailure as verify_error:
@@ -132,8 +124,7 @@ def block_hash(
                             "Unable to verify the hash's current global list"
                         ) from verify_error
                     if any(
-                        str(item.get("sha256", "")).lower() == file_hash.lower()
-                        for item in items
+                        str(item.get("sha256", "")).lower() == file_hash.lower() for item in items
                     ):
                         if list_type != params.list_type:
                             raise ActionFailure(
@@ -143,9 +134,7 @@ def block_hash(
                         return []
                 if isinstance(exc, CylanceAPIError) and exc.status_code == 409:
                     raise
-                raise ActionFailure(
-                    "Hash was not found on either Cylance global list"
-                ) from exc
+                raise ActionFailure("Hash was not found on either Cylance global list") from exc
         soar.set_message("Successfully blocked hash")
         return [BlockHashOutput(**response)]
     except httpx2.TimeoutException:

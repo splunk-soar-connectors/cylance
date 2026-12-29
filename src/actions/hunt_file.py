@@ -36,9 +36,7 @@ class HuntFileParams(Params):
 
 
 class HuntFileOutput(PermissiveActionOutput):
-    name: str = OutputField(
-        example_values=["localhost.localdomain"], column_name="Name"
-    )
+    name: str = OutputField(example_values=["localhost.localdomain"], column_name="Name")
     ip_addresses: list[str] = OutputField(
         cef_types=["ip"], example_values=["172.16.95.133"], column_name="IP Address"
     )
@@ -69,15 +67,11 @@ class HuntFileSummary(ActionOutput):
     num_items: NonNegativeInt = OutputField()
 
 
-def hunt_file(
-    params: HuntFileParams, soar: SOARClient, asset: Asset
-) -> list[HuntFileOutput]:
+def hunt_file(params: HuntFileParams, soar: SOARClient, asset: Asset) -> list[HuntFileOutput]:
     file_hash = validate_action_hash(params.hash)
     try:
         with get_authenticated_cylance_client(asset) as client:
-            items = paginate(
-                client, f"/threats/v2/{file_hash}/devices", limit=params.limit
-            )
+            items = paginate(client, f"/threats/v2/{file_hash}/devices", limit=params.limit)
         soar.set_summary(HuntFileSummary(num_items=len(items)))
         return [HuntFileOutput(**item) for item in items]
     except httpx2.TimeoutException:

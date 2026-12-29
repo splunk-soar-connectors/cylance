@@ -52,9 +52,7 @@ def paginate(client, endpoint, *, params=None, limit=None, require_complete=Fals
         current = payload.get("page_items")
         if current is None:
             current = []
-        if not isinstance(current, list) or any(
-            not isinstance(item, dict) for item in current
-        ):
+        if not isinstance(current, list) or any(not isinstance(item, dict) for item in current):
             raise ActionFailure("Cylance API returned an invalid page_items list")
         number = _page_number(payload, "page_number", "pageNumber")
         pages = _page_number(payload, "total_pages", "totalPages")
@@ -77,15 +75,11 @@ def paginate(client, endpoint, *, params=None, limit=None, require_complete=Fals
             expected_total = total
         if require_complete:
             if number is None:
-                raise ActionFailure(
-                    "Cylance API did not confirm the requested verification page"
-                )
+                raise ActionFailure("Cylance API did not confirm the requested verification page")
             for item in current:
                 digest = item.get("sha256")
                 if not isinstance(digest, str):
-                    raise ActionFailure(
-                        "Cylance API returned an invalid hash in list verification"
-                    )
+                    raise ActionFailure("Cylance API returned an invalid hash in list verification")
                 try:
                     validate_sha256(digest)
                 except ValueError:
@@ -93,9 +87,7 @@ def paginate(client, endpoint, *, params=None, limit=None, require_complete=Fals
                         "Cylance API returned an invalid hash in list verification"
                     ) from None
                 if digest.lower() in seen_hashes:
-                    raise ActionFailure(
-                        "Cylance API repeated a hash during list verification"
-                    )
+                    raise ActionFailure("Cylance API repeated a hash during list verification")
                 seen_hashes.add(digest.lower())
         items.extend(current)
         if len(items) > 10000:
@@ -116,9 +108,7 @@ def paginate(client, endpoint, *, params=None, limit=None, require_complete=Fals
             expected_total is not None and len(items) == expected_total
         ):
             if expected_total is not None and len(items) != expected_total:
-                raise ActionFailure(
-                    "Cylance API returned incomplete pagination results"
-                )
+                raise ActionFailure("Cylance API returned incomplete pagination results")
             if require_complete and payload.get("page_items") is None and total != 0:
                 raise ActionFailure(
                     "Cylance API did not provide verification rows or a zero item count"
@@ -127,14 +117,10 @@ def paginate(client, endpoint, *, params=None, limit=None, require_complete=Fals
         elif len(current) < 200:
             if expected_total is not None and len(items) < expected_total:
                 if not current:
-                    raise ActionFailure(
-                        "Cylance API returned incomplete pagination results"
-                    )
+                    raise ActionFailure("Cylance API returned incomplete pagination results")
             else:
                 if require_complete:
-                    raise ActionFailure(
-                        "Cylance API did not provide complete pagination metadata"
-                    )
+                    raise ActionFailure("Cylance API did not provide complete pagination metadata")
                 return items
         if len(items) >= 10000 or page >= 10000:
             raise ActionFailure(

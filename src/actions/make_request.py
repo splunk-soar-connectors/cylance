@@ -58,15 +58,11 @@ def _request_query(value):
     except ValueError:
         return parse_qsl(value.removeprefix("?"), keep_blank_values=True)
     if not isinstance(parsed, dict):
-        raise ActionFailure(
-            "Invalid query_parameters: expected a JSON object or query string"
-        )
+        raise ActionFailure("Invalid query_parameters: expected a JSON object or query string")
     for item in parsed.values():
         values = item if isinstance(item, list) else [item]
         if any(isinstance(element, dict | list) for element in values):
-            raise ActionFailure(
-                "Invalid query_parameters: nested objects are not supported"
-            )
+            raise ActionFailure("Invalid query_parameters: nested objects are not supported")
     return parsed
 
 
@@ -96,9 +92,7 @@ def make_request(params: MakeRequestParams, asset: Asset) -> MakeRequestOutput:
         raise ActionFailure("Invalid http_method")
     _validate_endpoint(params.endpoint)
     if params.verify_ssl is False:
-        raise ActionFailure(
-            "Certificate verification cannot be disabled for Cylance requests"
-        )
+        raise ActionFailure("Certificate verification cannot be disabled for Cylance requests")
     timeout = 30 if params.timeout is None else params.timeout
     try:
         if (
@@ -143,9 +137,7 @@ def make_request(params: MakeRequestParams, asset: Asset) -> MakeRequestOutput:
             ):
                 raise ActionFailure("Invalid endpoint: external URLs are not allowed")
             response = client.send(request, follow_redirects=False)
-            return MakeRequestOutput(
-                status_code=response.status_code, response_body=response.text
-            )
+            return MakeRequestOutput(status_code=response.status_code, response_body=response.text)
     except httpx2.TimeoutException:
         raise ActionFailure("Cylance API request timed out") from None
     except httpx2.RequestError:

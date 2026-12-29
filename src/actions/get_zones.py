@@ -56,9 +56,7 @@ class GetZonesSummary(ActionOutput):
     num_zones: NonNegativeInt = OutputField()
 
 
-def get_zones(
-    params: ListZonesParams, soar: SOARClient, asset: Asset
-) -> list[ListZonesOutput]:
+def get_zones(params: ListZonesParams, soar: SOARClient, asset: Asset) -> list[ListZonesOutput]:
     try:
         with get_authenticated_cylance_client(asset) as client:
             items = paginate(client, "/zones/v2", limit=params.limit)

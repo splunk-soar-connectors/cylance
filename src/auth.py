@@ -48,9 +48,7 @@ def load_cached_token(auth_state):
 class CylanceAuth(httpx2.Auth):
     """Yield token exchanges and at most one401retry through HTTPX's own flow."""
 
-    def __init__(
-        self, auth_state, application_id, application_secret, tenant_id, token_url
-    ):
+    def __init__(self, auth_state, application_id, application_secret, tenant_id, token_url):
         self.auth_state = auth_state
         self.application_id = application_id
         self.application_secret = application_secret
@@ -87,9 +85,7 @@ class CylanceAuth(httpx2.Auth):
             "jti": str(uuid4()),
         }
         try:
-            signed_token = jwt.encode(
-                claims, self.application_secret, algorithm="HS256"
-            )
+            signed_token = jwt.encode(claims, self.application_secret, algorithm="HS256")
         except (jwt.PyJWTError, TypeError, ValueError) as exc:
             raise ActionFailure("Could not generate an auth token") from exc
         return httpx2.Request(
@@ -112,19 +108,13 @@ class CylanceAuth(httpx2.Auth):
                 "Could not generate an access token: invalid JSON token response"
             ) from None
         if not isinstance(token, str) or not token:
-            raise ActionFailure(
-                "Could not generate an access token: empty token response"
-            )
+            raise ActionFailure("Could not generate an access token: empty token response")
         self.auth_state["access_token"] = token
         return token
 
 
-def get_authenticated_cylance_client(
-    asset: Asset, *, timeout: int = 30
-) -> httpx2.Client:
-    base_url = (
-        f"https://protectapi{CYLANCE_REGION_CODES[asset.region_code]}.cylance.com"
-    )
+def get_authenticated_cylance_client(asset: Asset, *, timeout: int = 30) -> httpx2.Client:
+    base_url = f"https://protectapi{CYLANCE_REGION_CODES[asset.region_code]}.cylance.com"
     return httpx2.Client(
         base_url=base_url,
         auth=CylanceAuth(

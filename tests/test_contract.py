@@ -46,9 +46,7 @@ def test_registration():
 
 def test_secret_and_filename():
     assert Asset.model_fields["application_secret"].json_schema_extra["sensitive"]
-    assert not (GetFileSummary.model_fields["name"].json_schema_extra or {}).get(
-        "cef_types"
-    )
+    assert not (GetFileSummary.model_fields["name"].json_schema_extra or {}).get("cef_types")
 
 
 @pytest.mark.parametrize("value", [0, -1, "1.5", "../devices", True])
@@ -153,9 +151,7 @@ def test_archive_filename_collision_and_extracted_size_bound(tmp_path):
     assert extracted.read_bytes() == contents
     assert archive.read_bytes() == original
     with pytest.raises(ActionFailure, match="byte limit"):
-        extract_archive(
-            archive, tmp_path, hashlib.sha256(contents).hexdigest(), max_bytes=10
-        )
+        extract_archive(archive, tmp_path, hashlib.sha256(contents).hexdigest(), max_bytes=10)
 
 
 @pytest.mark.parametrize("value", ["", "0" * 63, "0" * 65, "g" * 64, "../file"])

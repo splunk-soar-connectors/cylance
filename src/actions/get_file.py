@@ -96,9 +96,7 @@ def extract_archive(
         with ZipFile(archive_path) as archive:
             members = [member for member in archive.infolist() if not member.is_dir()]
             if len(members) != 1:
-                raise ActionFailure(
-                    "Expected exactly one file in the downloaded archive"
-                )
+                raise ActionFailure("Expected exactly one file in the downloaded archive")
             member = members[0]
             name = Path(member.filename).name
             if not name or member.filename != name:
@@ -117,9 +115,7 @@ def extract_archive(
                 while chunk := source.read(1024 * 1024):
                     written += len(chunk)
                     if written > max_bytes:
-                        raise ActionFailure(
-                            "Extracted file exceeds the configured byte limit"
-                        )
+                        raise ActionFailure("Extracted file exceeds the configured byte limit")
                     digest.update(chunk)
                     output.write(chunk)
     except ActionFailure:
@@ -142,22 +138,16 @@ def download_archive(url, archive_path, *, max_bytes=MAX_DOWNLOAD_BYTES):
             headers={"Accept-Encoding": "identity"},
         ) as response:
             if response.status_code != 200:
-                raise ActionFailure(
-                    f"File download failed with HTTP status {response.status_code}"
-                )
+                raise ActionFailure(f"File download failed with HTTP status {response.status_code}")
             length = response.headers.get("content-length", "")
             if length.isdigit() and int(length) > max_bytes:
-                raise ActionFailure(
-                    "Downloaded archive exceeds the configured byte limit"
-                )
+                raise ActionFailure("Downloaded archive exceeds the configured byte limit")
             received = 0
             with archive_path.open("wb") as destination:
                 for chunk in response.iter_bytes(chunk_size=1024 * 1024):
                     received += len(chunk)
                     if received > max_bytes:
-                        raise ActionFailure(
-                            "Downloaded archive exceeds the configured byte limit"
-                        )
+                        raise ActionFailure("Downloaded archive exceeds the configured byte limit")
                     destination.write(chunk)
     except httpx2.TimeoutException:
         raise ActionFailure("Error downloading file: request timed out") from None
@@ -178,9 +168,7 @@ def download_to_vault(url, base_url, expected_hash, soar):
         raise ActionFailure(
             "Unable to prepare Vault staging. Check Vault storage and permissions."
         ) from None
-    with TemporaryDirectory(
-        prefix="cylance-", dir=staging_directory
-    ) as temporary_directory:
+    with TemporaryDirectory(prefix="cylance-", dir=staging_directory) as temporary_directory:
         directory = Path(temporary_directory)
         archive = directory / "download.zip"
         download_archive(url, archive)
@@ -199,9 +187,7 @@ def download_to_vault(url, base_url, expected_hash, soar):
         return (vault_id, extracted.name, size)
 
 
-def get_file(
-    params: GetFileParams, soar: SOARClient, asset: Asset
-) -> list[ActionOutput]:
+def get_file(params: GetFileParams, soar: SOARClient, asset: Asset) -> list[ActionOutput]:
     file_hash = validate_action_hash(params.hash)
     try:
         with get_authenticated_cylance_client(asset) as client:

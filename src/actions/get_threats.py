@@ -43,9 +43,7 @@ class ListThreatsOutput(PermissiveActionOutput):
         column_name="File Name",
     )
     cylance_score: float = OutputField(example_values=[-1], column_name="Cylance Score")
-    classification: str = OutputField(
-        example_values=["Malware"], column_name="Classification"
-    )
+    classification: str = OutputField(example_values=["Malware"], column_name="Classification")
     sha256: str = OutputField(
         cef_types=["sha256"],
         example_values=[
@@ -75,9 +73,7 @@ def get_threats(
         except (AttributeError, TypeError, ValueError) as exc:
             raise ActionFailure("Invalid unique_device_id: expected a UUID") from exc
         with get_authenticated_cylance_client(asset) as client:
-            items = paginate(
-                client, f"/devices/v2/{device}/threats", limit=params.limit
-            )
+            items = paginate(client, f"/devices/v2/{device}/threats", limit=params.limit)
         soar.set_summary(GetThreatsSummary(num_threats=len(items)))
         return [ListThreatsOutput(**normalize_numeric_score(item)) for item in items]
     except httpx2.TimeoutException:

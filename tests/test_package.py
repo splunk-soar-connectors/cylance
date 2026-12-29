@@ -62,14 +62,11 @@ def test_packaged_native_table_contract():
     artifact = root / "CylancePROTECT.tgz"
     if not artifact.exists():
         pytest.skip("Build the SDK package before checking native widget metadata")
-    expected = json.loads(
-        (root / "tests/fixtures/table_column_labels.json").read_text()
-    )
+    expected = json.loads((root / "tests/fixtures/table_column_labels.json").read_text())
     with tarfile.open(artifact) as archive:
         names = set(archive.getnames())
         assert not any(
-            "/src/views/" in name or name.endswith("legacy_table.html")
-            for name in names
+            "/src/views/" in name or name.endswith("legacy_table.html") for name in names
         )
         with archive.extractfile("CylancePROTECT/manifest.json") as stream:
             manifest = json.load(stream)
@@ -82,22 +79,14 @@ def test_packaged_native_table_contract():
             if "column_name" in field
         }
         assert actual == columns
-        ordered = [
-            field["column_order"]
-            for field in action["output"]
-            if "column_name" in field
-        ]
+        ordered = [field["column_order"] for field in action["output"] if "column_name" in field]
         assert ordered == list(range(len(columns)))
-        assert any(
-            field["data_path"] == "action_result.status" for field in action["output"]
-        )
+        assert any(field["data_path"] == "action_result.status" for field in action["output"])
 
 
 def test_native_registration_has_no_html_view_or_synthetic_data():
     app = create_cylance_app()
-    expected = json.loads(
-        (Path(__file__).parent / "fixtures/table_column_labels.json").read_text()
-    )
+    expected = json.loads((Path(__file__).parent / "fixtures/table_column_labels.json").read_text())
     for identifier in expected:
         action = app.get_actions()[identifier]
         metadata = action.meta.model_dump()
@@ -122,9 +111,7 @@ def test_native_make_request_registration_and_packaged_contract():
         archive.extractfile("CylancePROTECT/manifest.json") as stream,
     ):
         manifest = json.load(stream)
-    native = [
-        item for item in manifest["actions"] if item["identifier"] == "make_request"
-    ]
+    native = [item for item in manifest["actions"] if item["identifier"] == "make_request"]
     assert len(native) == 1
     assert native[0]["action"] == "make request"
     assert set(native[0]["parameters"]) == set(MakeRequestParams.model_fields)
@@ -151,8 +138,6 @@ def test_ip_table_workaround_changes_only_two_column_paths():
             "column_name": native_leaf.pop("column_name"),
             "column_order": native_leaf.pop("column_order"),
         }
-        native["output"].insert(
-            native["output"].index(native_leaf) + 1, expected_column
-        )
+        native["output"].insert(native["output"].index(native_leaf) + 1, expected_column)
         assert actual == native
         assert action.meta.model_dump() == actual

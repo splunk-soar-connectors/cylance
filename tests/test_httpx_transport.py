@@ -77,9 +77,7 @@ def test_jwt_exchange_bearer_retry_and_sanitized_errors():
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(
-                json.dumps(
-                    {"access_token": f"fixture-token-{Handler.exchanges}"}
-                ).encode()
+                json.dumps({"access_token": f"fixture-token-{Handler.exchanges}"}).encode()
             )
 
         def do_GET(self):
@@ -92,9 +90,7 @@ def test_jwt_exchange_bearer_retry_and_sanitized_errors():
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(
-                json.dumps(
-                    {"page_items": [], "private_detail": "not-for-errors"}
-                ).encode()
+                json.dumps({"page_items": [], "private_detail": "not-for-errors"}).encode()
             )
 
         def log_message(self, *_args):
@@ -153,9 +149,7 @@ def test_jwt_exchange_bearer_retry_and_sanitized_errors():
         assert "not-for-errors" not in str(error.value)
         assert "fixture-token" not in str(error.value)
         Handler.token_failure = True
-        with pytest.raises(
-            ActionFailure, match="access token: HTTP status 400"
-        ) as error:
+        with pytest.raises(ActionFailure, match="access token: HTTP status 400") as error:
             client.get("/devices/v2")
         assert "not-for-errors" not in str(error.value)
     finally:

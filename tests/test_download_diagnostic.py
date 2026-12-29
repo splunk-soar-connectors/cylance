@@ -89,9 +89,7 @@ def test_download_policy_rejects_confused_or_unapproved_origins(url):
 
 
 @pytest.mark.parametrize("declared_length", [True, False])
-def test_download_byte_limit_is_enforced_with_and_without_content_length(
-    tmp_path, declared_length
-):
+def test_download_byte_limit_is_enforced_with_and_without_content_length(tmp_path, declared_length):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             self.send_response(200)

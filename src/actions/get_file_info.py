@@ -24,19 +24,13 @@ from ..auth import get_authenticated_cylance_client
 
 
 class GetFileInfoParams(Params):
-    hash: str = Param(
-        description="SHA256 hash of file", primary=True, cef_types=["sha256"]
-    )
+    hash: str = Param(description="SHA256 hash of file", primary=True, cef_types=["sha256"])
 
 
 class GetFileInfoOutput(PermissiveActionOutput):
     cylance_score: float = OutputField(example_values=[-1], column_name="Cylance Score")
-    global_quarantined: bool = OutputField(
-        example_values=[True], column_name="Global Quarantined"
-    )
-    name: str = OutputField(
-        example_values=["2211.rar|2211/update/server.Dat"], column_name="Name"
-    )
+    global_quarantined: bool = OutputField(example_values=[True], column_name="Global Quarantined")
+    name: str = OutputField(example_values=["2211.rar|2211/update/server.Dat"], column_name="Name")
     sub_classification: str = OutputField(
         example_values=["Trojan"], column_name="Sub Classification"
     )
@@ -81,9 +75,7 @@ def normalize_quarantine_spelling(response):
     return response
 
 
-def get_file_info(
-    params: GetFileInfoParams, soar: SOARClient, asset: Asset
-) -> GetFileInfoOutput:
+def get_file_info(params: GetFileInfoParams, soar: SOARClient, asset: Asset) -> GetFileInfoOutput:
     file_hash = validate_action_hash(params.hash)
     try:
         with get_authenticated_cylance_client(asset) as client:

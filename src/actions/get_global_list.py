@@ -40,12 +40,8 @@ class GetGlobalListOutput(PermissiveActionOutput):
         example_values=["711.rar|711/670d52a15668(Server).exe"],
         column_name="File Name",
     )
-    cylance_score: float | None = OutputField(
-        example_values=[-0.999], column_name="Cylance Score"
-    )
-    classification: str = OutputField(
-        example_values=["Malware"], column_name="Classification"
-    )
+    cylance_score: float | None = OutputField(example_values=[-0.999], column_name="Cylance Score")
+    classification: str = OutputField(example_values=["Malware"], column_name="Classification")
     sub_classification: str = OutputField(
         example_values=["Trojan"], column_name="Sub Classification"
     )
@@ -84,15 +80,12 @@ def get_global_list(
                 "/globallists/v2",
                 limit=params.limit,
                 params={
-                    "listTypeId": {"GlobalQuarantine": 0, "GlobalSafe": 1}[
-                        params.list_type_id
-                    ]
+                    "listTypeId": {"GlobalQuarantine": 0, "GlobalSafe": 1}[params.list_type_id]
                 },
             )
         soar.set_summary(GetGlobalListSummary(num_items=len(items)))
         return [
-            GetGlobalListOutput(**normalize_numeric_score(item, nullable=True))
-            for item in items
+            GetGlobalListOutput(**normalize_numeric_score(item, nullable=True)) for item in items
         ]
     except httpx2.TimeoutException:
         raise ActionFailure("Cylance API request timed out") from None

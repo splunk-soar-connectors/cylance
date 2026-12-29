@@ -35,9 +35,7 @@ def validate_limit(limit):
 
 def validate_sha256(value: str) -> str:
     if not isinstance(value, str) or not re.fullmatch(r"[A-Fa-f0-9]{64}", value):
-        raise ValueError(
-            "Expected a SHA-256 hash with exactly 64 hexadecimal characters"
-        )
+        raise ValueError("Expected a SHA-256 hash with exactly 64 hexadecimal characters")
     return value
 
 

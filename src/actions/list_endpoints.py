@@ -30,9 +30,7 @@ class ListEndpointsParams(Params):
 
 
 class PolicyOutput(PermissiveActionOutput):
-    name: str | None = OutputField(
-        example_values=["Default"], column_name="Policy Name"
-    )
+    name: str | None = OutputField(example_values=["Default"], column_name="Policy Name")
     id: str | None = OutputField(
         cef_types=["cylance policy id"],
         example_values=["73dee1b4-98d2-4728-8ad7-3b374c688c69"],

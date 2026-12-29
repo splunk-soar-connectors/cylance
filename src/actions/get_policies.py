@@ -30,15 +30,9 @@ class ListPoliciesParams(Params):
 
 
 class ListPoliciesOutput(PermissiveActionOutput):
-    zone_count: NonNegativeInt = OutputField(
-        example_values=[0], column_name="Zone Count"
-    )
-    name: str = OutputField(
-        example_values=["admin's policy"], column_name="Policy Name"
-    )
-    device_count: NonNegativeInt = OutputField(
-        example_values=[0], column_name="Device Count"
-    )
+    zone_count: NonNegativeInt = OutputField(example_values=[0], column_name="Zone Count")
+    name: str = OutputField(example_values=["admin's policy"], column_name="Policy Name")
+    device_count: NonNegativeInt = OutputField(example_values=[0], column_name="Device Count")
     id: str = OutputField(
         cef_types=["cylance policy id"],
         example_values=["9eff3f0c-069d-43c1-8dae-7ee9b7cdbc7d"],

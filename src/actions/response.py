@@ -86,9 +86,7 @@ def _global_list_condition(response):
 
 def _allows_empty_mutation(request):
     # Compatibility only: no claim that these endpoints document HTTP204.
-    return (
-        request.url.path == "/globallists/v2" and request.method in ("POST", "DELETE")
-    ) or (
+    return (request.url.path == "/globallists/v2" and request.method in ("POST", "DELETE")) or (
         request.method == "PUT"
         and request.url.path.startswith("/zones/v2/")
         and bool(request.url.path.removeprefix("/zones/v2/"))
@@ -108,9 +106,7 @@ def validate_api_response(response: httpx2.Response) -> None:
     response.read()
     if not response.is_success:
         message = f"Cylance API request failed with HTTP status {response.status_code}"
-        detail = _global_list_condition(response) or _STATUS_GUIDANCE.get(
-            response.status_code
-        )
+        detail = _global_list_condition(response) or _STATUS_GUIDANCE.get(response.status_code)
         if detail:
             message += f": {detail}"
         raise CylanceAPIError(message, response.status_code)

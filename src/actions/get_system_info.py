@@ -62,9 +62,7 @@ class GetSystemInfoOutput(PermissiveActionOutput):
     date_offline: str | None
     distinguished_name: str = OutputField(example_values=[""])
     host_name: str = OutputField(example_values=["Test-user"])
-    ip_addresses: list[str] = OutputField(
-        cef_types=["ip"], example_values=["10.16.0.34"]
-    )
+    ip_addresses: list[str] = OutputField(cef_types=["ip"], example_values=["10.16.0.34"])
     is_safe: bool = OutputField(example_values=[True])
     last_logged_in_user: str | None = OutputField(example_values=["Test"])
     mac_addresses: list[str] = OutputField(example_values=["C8-2A-14-54-8A-20"])

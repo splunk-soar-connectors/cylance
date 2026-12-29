@@ -91,9 +91,7 @@ def action_peer(tmp_path):
 
         def generic_response(self):
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-            Handler.generic_calls.append(
-                (self.command, self.path, dict(self.headers), body)
-            )
+            Handler.generic_calls.append((self.command, self.path, dict(self.headers), body))
             status = (
                 401
                 if Handler.generic_unauthorized_once and len(Handler.generic_calls) == 1
@@ -131,9 +129,7 @@ def action_peer(tmp_path):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             Handler.events.append(("POST", self.path, body))
             if self.path == "/auth/v2/token":
-                self.respond(
-                    Handler.token_status, {"access_token": "local-fixture-token"}
-                )
+                self.respond(Handler.token_status, {"access_token": "local-fixture-token"})
             else:
                 assert self.path == "/globallists/v2"
                 self.respond(
@@ -176,9 +172,7 @@ def action_peer(tmp_path):
                     },
                 )
                 return
-            requested = (
-                "GlobalQuarantine" if "listTypeId=0" in self.path else "GlobalSafe"
-            )
+            requested = "GlobalQuarantine" if "listTypeId=0" in self.path else "GlobalSafe"
             page = int(parse_qs(urlsplit(self.path).query).get("page", ["1"])[0])
             items = (
                 [{"sha256": "0" * 64}]
@@ -258,9 +252,7 @@ def test_actual_unblock_sends_json_delete_and_post_action_succeeds(action_peer):
     event = next(event for event in peer.events if event[0] == "DELETE")
     assert event[2] == {"sha256": "0" * 64, "list_type": "GlobalQuarantine"}
     result = block_hash(
-        BlockHashParams(
-            hash="0" * 64, list_type="GlobalQuarantine", reason="offline fixture"
-        ),
+        BlockHashParams(hash="0" * 64, list_type="GlobalQuarantine", reason="offline fixture"),
         soar,
         asset,
     )
@@ -279,9 +271,7 @@ def test_actual_block_conflict_verifies_state_without_error_envelope(
     peer.conflict = True
     peer.current_list = current_list
     peer.listed = listed
-    params = BlockHashParams(
-        hash="0" * 64, list_type="GlobalQuarantine", reason="offline fixture"
-    )
+    params = BlockHashParams(hash="0" * 64, list_type="GlobalQuarantine", reason="offline fixture")
     if listed and current_list == "GlobalQuarantine":
         assert block_hash(params, soar, asset) == []
         assert soar.get_message() == "Hash is already on the GlobalQuarantine list"
@@ -309,9 +299,7 @@ def test_actual_block_conflict_verifies_state_without_error_envelope(
         (hunt_file, HuntFileParams, {}),
     ],
 )
-def test_hash_actions_reject_invalid_hash_before_network(
-    action_peer, action, params_type, fields
-):
+def test_hash_actions_reject_invalid_hash_before_network(action_peer, action, params_type, fields):
     peer, asset, soar = action_peer
     with pytest.raises(ActionFailure, match="SHA-256"):
         action(params_type(hash="../file", **fields), soar, asset)
@@ -354,18 +342,14 @@ def test_native_make_request_returns_http_response_without_resource_policy(
     peer, asset, _soar = action_peer
     peer.generic_status = status
     peer.generic_body = body
-    result = make_request(
-        MakeRequestParams(http_method="GET", endpoint="/native/resource"), asset
-    )
+    result = make_request(MakeRequestParams(http_method="GET", endpoint="/native/resource"), asset)
     assert result.status_code == status
     assert result.response_body == body.decode()
     assert len(peer.generic_calls) == 1
     assert peer.generic_calls[0][2]["Authorization"] == "Bearer local-fixture-token"
 
 
-@pytest.mark.parametrize(
-    "query", ['{"tag":["one","two"],"empty":""}', "?tag=one&tag=two&empty="]
-)
+@pytest.mark.parametrize("query", ['{"tag":["one","two"],"empty":""}', "?tag=one&tag=two&empty="])
 def test_native_make_request_headers_query_and_json_body(action_peer, query):
     peer, asset, _soar = action_peer
     make_request(
@@ -438,9 +422,7 @@ def test_native_make_request_rejects_external_or_unsafe_endpoints_before_network
         {"http_method": "TRACE"},
     ],
 )
-def test_native_make_request_rejects_invalid_inputs_before_network(
-    action_peer, overrides
-):
+def test_native_make_request_rejects_invalid_inputs_before_network(action_peer, overrides):
     peer, asset, _soar = action_peer
     values = {"http_method": "POST", "endpoint": "/native/resource", **overrides}
     with pytest.raises(ActionFailure):
@@ -452,12 +434,8 @@ def test_native_make_request_rejects_invalid_inputs_before_network(
 def test_native_make_request_keeps_token_exchange_failure_sanitized(action_peer):
     peer, asset, _soar = action_peer
     peer.token_status = 403
-    with pytest.raises(
-        ActionFailure, match="Could not generate an access token: HTTP status 403"
-    ):
-        make_request(
-            MakeRequestParams(http_method="GET", endpoint="/native/resource"), asset
-        )
+    with pytest.raises(ActionFailure, match="Could not generate an access token: HTTP status 403"):
+        make_request(MakeRequestParams(http_method="GET", endpoint="/native/resource"), asset)
     assert peer.generic_calls == []
 
 
@@ -465,9 +443,7 @@ def test_native_make_request_keeps_token_exchange_failure_sanitized(action_peer)
     "listed,current_list",
     [(False, "GlobalQuarantine"), (True, "GlobalSafe"), (True, "GlobalQuarantine")],
 )
-def test_actual_unblock_404_verifies_requested_list_absence(
-    action_peer, listed, current_list
-):
+def test_actual_unblock_404_verifies_requested_list_absence(action_peer, listed, current_list):
     peer, asset, soar = action_peer
     peer.delete_status = 404
     peer.delete_body = "undocumented absence response"
@@ -492,9 +468,7 @@ def test_actual_unblock_404_fails_when_state_cannot_be_verified(action_peer):
     peer.delete_body = "undocumented vendor response"
     peer.global_read_status = 403
     with pytest.raises(ActionFailure, match="Unable to verify"):
-        unblock_hash(
-            UnblockHashParams(hash="0" * 64, list_type="GlobalQuarantine"), soar, asset
-        )
+        unblock_hash(UnblockHashParams(hash="0" * 64, list_type="GlobalQuarantine"), soar, asset)
     assert len([event for event in peer.events if event[0] == "GET"]) == 1
 
 
@@ -509,9 +483,7 @@ def test_actual_unblock_404_fails_when_state_cannot_be_verified(action_peer):
         ({"page_items": None, "totalNumberOfItems": 0}, True),
     ],
 )
-def test_generic_404_requires_evidence_of_an_empty_list(
-    action_peer, fields, expected_absence
-):
+def test_generic_404_requires_evidence_of_an_empty_list(action_peer, fields, expected_absence):
     peer, asset, soar = action_peer
     peer.delete_status = 404
     peer.delete_body = {}
@@ -545,9 +517,7 @@ def test_explicit_absence_does_not_require_list_permission(action_peer, body):
     peer.delete_body = body
     peer.global_read_status = 403
     assert (
-        unblock_hash(
-            UnblockHashParams(hash="0" * 64, list_type="GlobalQuarantine"), soar, asset
-        )
+        unblock_hash(UnblockHashParams(hash="0" * 64, list_type="GlobalQuarantine"), soar, asset)
         == []
     )
     assert not any(event[0] == "GET" for event in peer.events)
@@ -572,9 +542,7 @@ def test_generic_404_does_not_hide_hash_on_later_short_page(action_peer):
         },
     }
     with pytest.raises(CylanceAPIError):
-        unblock_hash(
-            UnblockHashParams(hash="0" * 64, list_type="GlobalQuarantine"), soar, asset
-        )
+        unblock_hash(UnblockHashParams(hash="0" * 64, list_type="GlobalQuarantine"), soar, asset)
     assert len([event for event in peer.events if event[0] == "GET"]) == 2
 
 
@@ -582,9 +550,7 @@ def test_make_request_requires_tls_and_preserves_both_query_sources(action_peer)
     peer, asset, _soar = action_peer
     with pytest.raises(ActionFailure, match="Certificate verification"):
         make_request(
-            MakeRequestParams(
-                http_method="GET", endpoint="/native/query", verify_ssl=False
-            ),
+            MakeRequestParams(http_method="GET", endpoint="/native/query", verify_ssl=False),
             asset,
         )
     assert peer.events == []
@@ -596,9 +562,10 @@ def test_make_request_requires_tls_and_preserves_both_query_sources(action_peer)
         ),
         asset,
     )
-    assert parse_qs(
-        urlsplit(peer.generic_calls[0][1]).query, keep_blank_values=True
-    ) == {"tag": ["inline", "separate"], "empty": [""]}
+    assert parse_qs(urlsplit(peer.generic_calls[0][1]).query, keep_blank_values=True) == {
+        "tag": ["inline", "separate"],
+        "empty": [""],
+    }
 
 
 @pytest.mark.parametrize(
@@ -613,9 +580,7 @@ def test_block_category_default_and_labels_on_wire(action_peer, label, expected)
     peer, asset, soar = action_peer
     values = {} if label is None else {"category": label}
     block_hash(
-        BlockHashParams(
-            hash="0" * 64, reason="synthetic", list_type="GlobalSafe", **values
-        ),
+        BlockHashParams(hash="0" * 64, reason="synthetic", list_type="GlobalSafe", **values),
         soar,
         asset,
     )
@@ -660,9 +625,7 @@ def test_zone_success_preserves_only_supplied_response_fields(action_peer, paylo
         ),
     ],
 )
-def test_zone_metadata_failure_omits_only_invalid_fields(
-    action_peer, usable_fields, expected_rows
-):
+def test_zone_metadata_failure_omits_only_invalid_fields(action_peer, usable_fields, expected_rows):
     peer, asset, soar = action_peer
     peer.zone_body = {"name": {"unexpected": True}, **usable_fields}
     result = update_zone(

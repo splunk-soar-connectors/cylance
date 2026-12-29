@@ -78,11 +78,7 @@ def update_zone(params: UpdateZoneParams, soar: SOARClient, asset: Asset):
             if (value := response.get(key)) is not None and not isinstance(value, str)
         }
         if invalid_fields:
-            response = {
-                key: value
-                for key, value in response.items()
-                if key not in invalid_fields
-            }
+            response = {key: value for key, value in response.items() if key not in invalid_fields}
             message += "; invalid response metadata was omitted"
         result = ActionResult(True, message, param=params.model_dump())
         if response or not invalid_fields:
