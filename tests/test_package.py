@@ -26,18 +26,18 @@
 # limitations under the License.
 """Verify the built validation artifact's identity and runtime entrypoint files."""
 
-from soar_sdk.action_results import MakeRequestOutput
-from soar_sdk.params import MakeRequestParams
-from soar_sdk.meta.actions import ActionMeta
-from src.app import create_cylance_app
-from src.actions.unblock_hash import UnblockHashOutput
-
 import json
 import tarfile
-import tomllib
 from pathlib import Path
 
 import pytest
+import tomllib
+from soar_sdk.action_results import MakeRequestOutput
+from soar_sdk.meta.actions import ActionMeta
+from soar_sdk.params import MakeRequestParams
+
+from src.actions.unblock_hash import UnblockHashOutput
+from src.app import create_cylance_app
 
 
 def test_built_package_version_and_entrypoint():

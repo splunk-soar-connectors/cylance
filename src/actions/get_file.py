@@ -18,16 +18,18 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from zipfile import ZipFile
+
 import httpx2
 from pydantic import NonNegativeInt
 from soar_sdk.abstract import SOARClient
-from soar_sdk.params import Param, Params
 from soar_sdk.action_results import ActionOutput, OutputField
 from soar_sdk.exceptions import ActionFailure
-from .response import get_api_payload
-from ._validators import validate_action_hash
+from soar_sdk.params import Param, Params
+
 from ..asset import Asset
 from ..auth import get_authenticated_cylance_client
+from ._validators import validate_action_hash
+from .response import get_api_payload
 
 
 class GetFileParams(Params):

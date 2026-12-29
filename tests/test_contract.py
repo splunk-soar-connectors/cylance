@@ -1,10 +1,3 @@
-from http.server import BaseHTTPRequestHandler, HTTPServer
-import threading
-import httpx2
-from src.asset import Asset
-from src.actions.get_file import GetFileSummary
-from src.actions.response import validate_api_response
-
 # Copyright (c) 2026 Splunk Inc.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -19,12 +12,19 @@ from src.actions.response import validate_api_response
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import hashlib
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from zipfile import ZipFile
+
+import httpx2
 import pytest
 from soar_sdk.exceptions import ActionFailure
-from src.app import create_cylance_app
-from src.actions.get_file import allowed_download_url, extract_archive
+
 from src.actions._validators import normalize_uuid, validate_limit, validate_sha256
+from src.actions.get_file import GetFileSummary, allowed_download_url, extract_archive
+from src.actions.response import validate_api_response
+from src.app import create_cylance_app
+from src.asset import Asset
 
 
 def test_registration():

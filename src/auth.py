@@ -26,9 +26,8 @@ import jwt
 from soar_sdk.auth import StaticTokenAuth
 from soar_sdk.exceptions import ActionFailure
 
-from .asset import Asset
 from .actions.response import validate_api_response
-
+from .asset import Asset
 
 CYLANCE_REGION_CODES = {
     "Asia-Pacific - North": "-apne1",

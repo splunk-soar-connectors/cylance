@@ -13,11 +13,12 @@
 # limitations under the License.
 """Exercise response policy over real HTTPX2 loopback traffic, without mocks."""
 
+import contextlib
 import json
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 import httpx2
 import pytest
@@ -25,7 +26,6 @@ from soar_sdk.exceptions import ActionFailure
 
 from src.actions.pagination import paginate
 from src.actions.response import get_api_payload, validate_api_response
-import contextlib
 
 
 @pytest.fixture

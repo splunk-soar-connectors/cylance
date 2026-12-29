@@ -14,6 +14,7 @@
 import httpx2
 from soar_sdk.abstract import SOARClient
 from soar_sdk.exceptions import ActionFailure
+
 from .asset import Asset
 from .auth import get_authenticated_cylance_client
 

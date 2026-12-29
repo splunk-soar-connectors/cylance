@@ -13,9 +13,10 @@
 # limitations under the License.
 """Validation helpers for Cylance inputs and response fields."""
 
-from uuid import UUID
 import math
 import re
+from uuid import UUID
+
 from soar_sdk.exceptions import ActionFailure
 
 

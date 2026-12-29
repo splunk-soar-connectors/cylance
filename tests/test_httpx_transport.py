@@ -17,15 +17,15 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import httpx2
 import jwt
 import pytest
 from soar_sdk.asset_state import AssetState
 from soar_sdk.exceptions import ActionFailure
 
+from src.actions.response import validate_api_response
 from src.app import create_cylance_app
 from src.asset import Asset
-import httpx2
-from src.actions.response import validate_api_response
 from src.auth import (
     CylanceAuth,
     get_authenticated_cylance_client,

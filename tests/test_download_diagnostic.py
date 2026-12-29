@@ -13,15 +13,16 @@
 # limitations under the License.
 """Download rejection diagnostics must never echo signed URL contents."""
 
-import pytest
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
 from soar_sdk.exceptions import ActionFailure
 
 from src.actions.get_file import (
     allowed_download_url,
-    download_to_vault,
     download_archive,
+    download_to_vault,
 )
 
 

@@ -18,30 +18,30 @@ No client, action, SDK model, response, or transport is patched.
 """
 
 import json
-from urllib.parse import parse_qs, urlsplit
 import os
 import ssl
 import subprocess
 import threading
-from typing import ClassVar
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import ClassVar
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from soar_sdk.asset_state import AssetState
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.params import MakeRequestParams
 
-from src.actions.make_request import make_request
 from src.actions.block_hash import BlockHashParams, block_hash
 from src.actions.get_file import GetFileParams, get_file
 from src.actions.get_file_info import GetFileInfoParams, get_file_info
 from src.actions.hunt_file import HuntFileParams, hunt_file
-from src.actions.update_zone import UpdateZoneParams, update_zone
 from src.actions.list_endpoints import ListEndpointsParams, list_endpoints
+from src.actions.make_request import make_request
+from src.actions.response import CylanceAPIError
 from src.actions.unblock_hash import UnblockHashParams, unblock_hash
+from src.actions.update_zone import UpdateZoneParams, update_zone
 from src.app import create_cylance_app
 from src.asset import Asset
-from src.actions.response import CylanceAPIError
 
 
 @pytest.fixture

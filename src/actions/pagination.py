@@ -14,8 +14,9 @@
 """Fetch bounded Cylance pages using an ordinary authenticated HTTPX client."""
 
 from soar_sdk.exceptions import ActionFailure
-from .response import get_api_payload
+
 from ._validators import validate_limit, validate_sha256
+from .response import get_api_payload
 
 
 def _page_number(payload, *names):
